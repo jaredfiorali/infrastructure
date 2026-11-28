@@ -139,6 +139,31 @@ configuration.yaml: |
       verify_ssl: false
       headers:
         X-API-KEY: '{{ api_key }}'
+  counter:
+    morning_indoor_motion:
+      name: Morning Indoor Motion
+      max: 1000
+    morning_outdoor_motion:
+      name: Morning Outdoor Motion
+      max: 1000
+    morning_suspicious:
+      name: Morning Suspicious
+      max: 1000
+  input_text:
+    morning_brief_home:
+      name: Morning Brief Home
+      mode: text
+      max: 2000
+    morning_last_person_camera:
+      name: Morning Last Person Camera
+      mode: text
+      max: 200
+  input_number:
+    morning_last_person_ts:
+      name: Morning Last Person Timestamp
+      mode: box
+      min: 0
+      step: 1
 automations.yaml: |
   - id: '1731167635717'
     alias: Theatre TV - On
@@ -1038,6 +1063,173 @@ automations.yaml: |
         title: 'EV Not Charged Overnight'
         message: >-
           {% if states('sensor.grizzl_e_charger_pilot_state') != 'ev_connected' %}The EV charger is not plugged in (pilot_state: {{ states('sensor.grizzl_e_charger_pilot_state') }}). The car may not have charged overnight.{% endif %}
+    mode: single
+  - id: '1795790200020'
+    alias: Morning - Count Indoor Motion (Overnight)
+    description: Overnight (22:00-07:00) bump the indoor-motion counter for "who was up"
+    triggers:
+    - trigger: state
+      entity_id:
+      - binary_sensor.basement_motion
+      - binary_sensor.closet_motion
+      - binary_sensor.closet_motion_2
+      - binary_sensor.fayes_room_motion
+      - binary_sensor.guest_bedroom_motion
+      - binary_sensor.hallway_motion
+      - binary_sensor.kitchen_motion
+      - binary_sensor.master_bedroom_motion
+      - binary_sensor.pool_table_motion
+      - binary_sensor.secret_stairs_motion
+      - binary_sensor.stairway_motion
+      - binary_sensor.theatre_motion
+      to: 'on'
+    conditions:
+    - condition: template
+      value_template: "{{ now().hour < 6 }}"
+    actions:
+    - action: counter.increment
+      metadata: {}
+      target:
+        entity_id: counter.morning_indoor_motion
+    mode: single
+  - id: '1795790200021'
+    alias: Morning - Count Outdoor Motion (Overnight)
+    description: Overnight (22:00-07:00) bump the outdoor-motion counter for "who walked by"
+    triggers:
+    - trigger: state
+      entity_id:
+      - binary_sensor.deck_motion
+      - binary_sensor.driveway_motion
+      - binary_sensor.east_camera_motion
+      - binary_sensor.east_light_motion
+      - binary_sensor.front_door_motion
+      - binary_sensor.front_door_motion_2
+      - binary_sensor.garage_door_motion
+      - binary_sensor.garage_motion
+      - binary_sensor.garage_side_door_motion
+      - binary_sensor.side_door_motion
+      - binary_sensor.side_door_motion_2
+      - binary_sensor.west_light_motion
+      to: 'on'
+    conditions:
+    - condition: template
+      value_template: "{{ now().hour < 6 }}"
+    actions:
+    - action: counter.increment
+      metadata: {}
+      target:
+        entity_id: counter.morning_outdoor_motion
+    mode: single
+  - id: '1795790200022'
+    alias: Morning - Count Suspicious (Overnight)
+    description: Bump the suspicious counter overnight on an alarm trigger or a person detected for 30s+ anywhere around the house
+    triggers:
+    - trigger: state
+      entity_id: alarm_control_panel.alarm_system
+      to: 'triggered'
+    - trigger: state
+      entity_id:
+      - binary_sensor.deck_person_detected
+      - binary_sensor.driveway_person_detected
+      - binary_sensor.east_camera_person_detected
+      - binary_sensor.front_door_person_detected
+      - binary_sensor.garage_person_detected
+      - binary_sensor.side_door_person_detected
+      to: 'on'
+      for: '00:00:30'
+    conditions:
+    - condition: template
+      value_template: "{{ now().hour < 6 }}"
+    actions:
+    - action: counter.increment
+      metadata: {}
+      target:
+        entity_id: counter.morning_suspicious
+    mode: single
+  - id: '1795790200023'
+    alias: Morning - Compose Home Brief
+    description: At 06:05 compose the overnight home-activity brief into input_text.morning_brief_home. Counters reset at 23:55 (see Morning - Reset Activity Counters)
+    triggers:
+    - trigger: time
+      at: '06:05:00'
+    conditions: []
+    actions:
+    - action: input_text.set_value
+      metadata: {}
+      target:
+        entity_id: input_text.morning_brief_home
+      data:
+        value: >-
+          {% set i = states.counter.morning_indoor_motion.state | int %}{% set o = states.counter.morning_outdoor_motion.state | int %}{% set s = states.counter.morning_suspicious.state | int %}Overnight home activity: {{ i }} indoor motion event(s), {{ o }} outdoor motion event(s). {% if s > 0 %}Suspicious: {{ s }} event(s) (alarm or person lingering).{% else %}Nothing suspicious.{% endif %}
+    mode: single
+  - id: '1795790200024'
+    alias: Morning - Detect Multi-Camera Person (60s)
+    description: Overnight, if a person is detected on a different camera within 60s of the last detection, bump the suspicious counter (moving quickly between cameras)
+    triggers:
+    - trigger: state
+      entity_id:
+      - binary_sensor.deck_person_detected
+      - binary_sensor.driveway_person_detected
+      - binary_sensor.east_camera_person_detected
+      - binary_sensor.front_door_person_detected
+      - binary_sensor.garage_person_detected
+      - binary_sensor.side_door_person_detected
+      to: 'on'
+    conditions:
+    - condition: template
+      value_template: "{{ now().hour < 6 }}"
+    actions:
+    - choose:
+        - conditions:
+            - condition: template
+              value_template: >-
+                {% set ts = states('input_number.morning_last_person_ts') | float %}
+                {% set last_cam = states('input_text.morning_last_person_camera') %}
+                {% if ts > 0 and last_cam not in ('unknown','unavailable','') and (now().timestamp() - ts) <= 60 and last_cam != trigger.entity_id %}true{% endif %}
+          actions:
+          - action: counter.increment
+            metadata: {}
+            target:
+              entity_id: counter.morning_suspicious
+    - action: input_number.set_value
+      metadata: {}
+      target:
+        entity_id: input_number.morning_last_person_ts
+      data:
+        value: "{{ now().timestamp() | int }}"
+    - action: input_text.set_value
+      metadata: {}
+      target:
+        entity_id: input_text.morning_last_person_camera
+      data:
+        value: "{{ trigger.entity_id }}"
+    mode: single
+  - id: '1795790200025'
+    alias: Morning - Reset Activity Counters
+    description: At 23:55 reset the overnight activity counters and multi-camera tracking so the next midnight-to-6AM window starts clean
+    triggers:
+    - trigger: time
+      at: '23:55:00'
+    conditions: []
+    actions:
+    - action: counter.reset
+      target:
+        entity_id:
+        - counter.morning_indoor_motion
+        - counter.morning_outdoor_motion
+        - counter.morning_suspicious
+    - action: input_number.set_value
+      metadata: {}
+      target:
+        entity_id: input_number.morning_last_person_ts
+      data:
+        value: 0
+    - action: input_text.set_value
+      metadata: {}
+      target:
+        entity_id: input_text.morning_last_person_camera
+      data:
+        value: ""
     mode: single
 scripts.yaml: ""
 scenes.yaml: ""
