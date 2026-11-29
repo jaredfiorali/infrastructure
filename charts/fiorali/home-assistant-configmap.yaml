@@ -149,6 +149,18 @@ configuration.yaml: |
     morning_suspicious:
       name: Morning Suspicious
       max: 1000
+    morning_perimeter:
+      name: Morning Perimeter
+      max: 1000
+    morning_camera_person:
+      name: Morning Camera Person
+      max: 1000
+    morning_camera_animal_vehicle:
+      name: Morning Camera Animal Vehicle
+      max: 1000
+    morning_indoor_light:
+      name: Morning Indoor Light
+      max: 1000
   input_text:
     morning_brief_home:
       name: Morning Brief Home
@@ -158,6 +170,10 @@ configuration.yaml: |
       name: Morning Last Person Camera
       mode: text
       max: 200
+    morning_history:
+      name: Morning History
+      mode: text
+      max: 5000
   input_number:
     morning_last_person_ts:
       name: Morning Last Person Timestamp
@@ -1146,9 +1162,107 @@ automations.yaml: |
       target:
         entity_id: counter.morning_suspicious
     mode: single
+  - id: '1795790200030'
+    alias: Morning - Count Perimeter (Overnight)
+    description: Overnight (midnight to 6 AM) bump the perimeter counter on any door contact or doorbell going open
+    triggers:
+    - trigger: state
+      entity_id:
+      - binary_sensor.door_a7b4
+      - binary_sensor.garage_side_door_contact
+      - binary_sensor.kitchen_contact
+      - binary_sensor.closet_contact
+      - binary_sensor.garage_door_contact
+      - binary_sensor.side_door_contact
+      - binary_sensor.front_door_contact
+      - binary_sensor.secret_stairs_contact
+      - binary_sensor.side_door_doorbell
+      - binary_sensor.deck_doorbell
+      - binary_sensor.front_door_doorbell
+      - binary_sensor.garage_doorbell
+      to: 'on'
+    conditions:
+    - condition: template
+      value_template: "{{ now().hour < 6 }}"
+    actions:
+    - action: counter.increment
+      metadata: {}
+      target:
+        entity_id: counter.morning_perimeter
+    mode: single
+  - id: '1795790200031'
+    alias: Morning - Count Camera Person (Overnight)
+    description: Overnight bump the people counter on any camera person detection
+    triggers:
+    - trigger: state
+      entity_id:
+      - binary_sensor.east_camera_person_detected
+      - binary_sensor.side_door_person_detected
+      - binary_sensor.deck_person_detected
+      - binary_sensor.driveway_person_detected
+      - binary_sensor.front_door_person_detected
+      - binary_sensor.garage_person_detected
+      to: 'on'
+    conditions:
+    - condition: template
+      value_template: "{{ now().hour < 6 }}"
+    actions:
+    - action: counter.increment
+      metadata: {}
+      target:
+        entity_id: counter.morning_camera_person
+    mode: single
+  - id: '1795790200032'
+    alias: Morning - Count Camera Animal/Vehicle (Overnight)
+    description: Overnight bump the animals/vehicles counter on any camera animal or vehicle detection
+    triggers:
+    - trigger: state
+      entity_id:
+      - binary_sensor.east_camera_vehicle_detected
+      - binary_sensor.east_camera_animal_detected
+      - binary_sensor.side_door_vehicle_detected
+      - binary_sensor.side_door_animal_detected
+      - binary_sensor.deck_vehicle_detected
+      - binary_sensor.deck_animal_detected
+      - binary_sensor.driveway_vehicle_detected
+      - binary_sensor.driveway_animal_detected
+      - binary_sensor.front_door_vehicle_detected
+      - binary_sensor.front_door_animal_detected
+      - binary_sensor.garage_vehicle_detected
+      - binary_sensor.garage_animal_detected
+      to: 'on'
+    conditions:
+    - condition: template
+      value_template: "{{ now().hour < 6 }}"
+    actions:
+    - action: counter.increment
+      metadata: {}
+      target:
+        entity_id: counter.morning_camera_animal_vehicle
+    mode: single
+  - id: '1795790200033'
+    alias: Morning - Count Indoor Light (Overnight)
+    description: Overnight bump the indoor-light counter when an indoor illuminance sensor rises above 50 lux (lights on or dawn)
+    triggers:
+    - trigger: numeric_state
+      entity_id:
+      - sensor.kitchen_illuminance
+      - sensor.closet_illuminance
+      - sensor.secret_stairs_illuminance
+      - sensor.average_indoor_illuminance
+      above: 50
+    conditions:
+    - condition: template
+      value_template: "{{ now().hour < 6 }}"
+    actions:
+    - action: counter.increment
+      metadata: {}
+      target:
+        entity_id: counter.morning_indoor_light
+    mode: single
   - id: '1795790200023'
     alias: Morning - Compose Home Brief
-    description: At 06:05 compose the overnight home-activity brief into input_text.morning_brief_home. Counters reset at 23:55 (see Morning - Reset Activity Counters)
+    description: At 06:05 append tonight's overnight row to input_text.morning_history (rolling ~120-night baseline), then compose the vs-usual + review brief into input_text.morning_brief_home. Counters reset at 23:55 (see Morning - Reset Activity Counters)
     triggers:
     - trigger: time
       at: '06:05:00'
@@ -1157,10 +1271,22 @@ automations.yaml: |
     - action: input_text.set_value
       metadata: {}
       target:
+        entity_id: input_text.morning_history
+      data:
+        value: >-
+          {% set i = states('counter.morning_indoor_motion') | int(0) %}{% set o = states('counter.morning_outdoor_motion') | int(0) %}{% set p = states('counter.morning_perimeter') | int(0) %}{% set pe = states('counter.morning_camera_person') | int(0) %}{% set av = states('counter.morning_camera_animal_vehicle') | int(0) %}{% set l = states('counter.morning_indoor_light') | int(0) %}{% set sup = states('counter.morning_suspicious') | int(0) %}{% set hist = states('input_text.morning_history') %}{% if hist == 'unknown' %}{% set hist = '' %}{% endif %}{% set row = i ~ '|' ~ o ~ '|' ~ p ~ '|' ~ pe ~ '|' ~ av ~ '|' ~ l ~ '|' ~ sup ~ '|' ~ now().strftime('%Y-%m-%d') %}{% set kept = ((hist.split('\n') | reject('equalto', '') | list) + [row])[-120:] %}{{ kept | join('\n') }}
+    - action: input_text.set_value
+      metadata: {}
+      target:
         entity_id: input_text.morning_brief_home
       data:
         value: >-
-          {% set i = states.counter.morning_indoor_motion.state | int %}{% set o = states.counter.morning_outdoor_motion.state | int %}{% set s = states.counter.morning_suspicious.state | int %}Overnight home activity: {{ i }} indoor motion event(s), {{ o }} outdoor motion event(s). {% if s > 0 %}Suspicious: {{ s }} event(s) (alarm or person lingering).{% else %}Nothing suspicious.{% endif %}
+          {% set hist = states('input_text.morning_history') %}{% if hist == 'unknown' %}{% set hist = '' %}{% endif %}{% set nl = '\n' %}{% set i = states('counter.morning_indoor_motion') | int(0) %}{% set o = states('counter.morning_outdoor_motion') | int(0) %}{% set p = states('counter.morning_perimeter') | int(0) %}{% set pe = states('counter.morning_camera_person') | int(0) %}{% set av = states('counter.morning_camera_animal_vehicle') | int(0) %}{% set l = states('counter.morning_indoor_light') | int(0) %}{% set sup = states('counter.morning_suspicious') | int(0) %}
+          {% set kept = ((hist.split('\n') | reject('equalto', '') | list) + [i ~ '|' ~ o ~ '|' ~ p ~ '|' ~ pe ~ '|' ~ av ~ '|' ~ l ~ '|' ~ sup ~ '|' ~ now().strftime('%Y-%m-%d')])[-120:] %}{% set allrows = kept %}{% set rows30 = allrows[-30:] %}{% set rows90 = allrows[-90:] %}{% set have_baseline = (rows30 | length) >= 30 %}
+          {% set cats = [['indoor motion', i, 0], ['outdoor motion', o, 1], ['perimeter', p, 2], ['people', pe, 3], ['animals/vehicles', av, 4], ['indoor lights', l, 5], ['suspicious', sup, 6]] %}
+          {% set pns = namespace(items=[]) %}{% for name, val, ci in cats %}{% set lns = namespace(col=[]) %}{% for r in rows30 %}{% set lns.col = lns.col + [r.split('|')[ci] | int] %}{% endfor %}{% set col30 = lns.col %}{% set n30 = col30 | length %}{% set m30 = (col30 | sum / n30) if n30 > 0 else 0 %}{% set qns = namespace(sq=0) %}{% for v in col30 %}{% set qns.sq = qns.sq + ((v - m30) ** 2) %}{% endfor %}{% set var30 = (qns.sq / n30) if n30 > 0 else 0 %}{% set dns = namespace(col=[]) %}{% for r in rows90 %}{% set dns.col = dns.col + [r.split('|')[ci] | int] %}{% endfor %}{% set col90 = dns.col %}{% set n90 = col90 | length %}{% set m90 = (col90 | sum / n90) if n90 > 0 else 0 %}{% set trend = 'stable' %}{% if n90 >= 30 and m90 > 0 %}{% if m30 > m90 * 1.15 %}{% set trend = 'rising' %}{% elif m30 < m90 * 0.85 %}{% set trend = 'declining' %}{% endif %}{% endif %}{% set floorok = (val >= 2) and (val >= m30 + 2 or m30 < 1) %}{% set flag = (val > m30) and ((val - m30) ** 2 >= 4 * var30) and floorok and have_baseline %}{% set pns.items = pns.items + [{'name': name, 'val': val, 'mean': m30, 'mean90': m90, 'n90': n90, 'trend': trend, 'flag': flag}] %}{% endfor %}{% set profile = pns.items %}
+          {% set flags = profile | selectattr('flag', 'equalto', true) | list %}{% set uds = namespace(items=[]) %}{% for e in profile %}{% if e.n90 >= 30 and e.mean90 > 0 %}{% set d = e.val - e.mean90 %}{% if d > e.mean90 * 0.2 %}{% set uds.items = uds.items + [e.name ~ ' up'] %}{% elif d < -e.mean90 * 0.2 %}{% set uds.items = uds.items + [e.name ~ ' down'] %}{% endif %}{% endif %}{% endfor %}{% set updown = uds.items %}
+          Overnight home activity (midnight to 6 AM): indoor motion {{ i }}, outdoor motion {{ o }}, perimeter {{ p }}, people {{ pe }}, animals/vehicles {{ av }}, lights {{ l }}, suspicious {{ sup }}.{{ nl }}Vs usual: {% if not have_baseline %}still learning your pattern (comparisons sharpen after ~30 nights).{% elif updown %}{{ updown | join(', ') }}.{% else %}all within normal.{% endif %}{{ nl }}{% if flags %}Review tonight: {% for f in flags %}{{ f.name }} was {{ f.val }} (usual ~{{ (f.mean | round(1)) }}{% if f.trend != 'stable' %}, 90d {{ f.trend }}{% endif %}){% if not loop.last %}; {% endif %}{% endfor %}.{{ nl }}{% endif %}
     mode: single
   - id: '1795790200024'
     alias: Morning - Detect Multi-Camera Person (60s)
@@ -1218,6 +1344,10 @@ automations.yaml: |
         - counter.morning_indoor_motion
         - counter.morning_outdoor_motion
         - counter.morning_suspicious
+        - counter.morning_perimeter
+        - counter.morning_camera_person
+        - counter.morning_camera_animal_vehicle
+        - counter.morning_indoor_light
     - action: input_number.set_value
       metadata: {}
       target:
