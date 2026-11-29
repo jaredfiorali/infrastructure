@@ -1295,13 +1295,13 @@ automations.yaml: |
       value_template: "{{ now().hour < 6 }}"
     actions:
     - choose:
-        - if:
+        - conditions:
             - condition: template
               value_template: >-
                 {% set ts = states('input_number.morning_last_person_ts') | float %}
                 {% set last_cam = states('input_text.morning_last_person_camera') %}
                 {% if ts > 0 and last_cam not in ('unknown','unavailable','') and (now().timestamp() - ts) <= 60 and last_cam != trigger.entity_id %}true{% endif %}
-          actions:
+          sequence:
           - action: counter.increment
             metadata: {}
             target:
