@@ -34,13 +34,36 @@ config.yaml: |
     umask: "022"
     working_directory: "/tmp/working"
   presets:
-    # Same as the 1080p Plex preset, but cap video at 720p so the download+merge
-    # footprint is roughly half (fits the 2 GiB tmpfs). Inherits everything else:
-    # structured show/episode folders, NFO/poster/fanart, mp4 remux. Only the
-    # yt-dlp format selector is overridden.
-    "Plex TV Show by Date 720p":
+    # Base Plex preset extended to WRITE a tvshow.nfo + episode NFOs. The built-in
+    # Plex preset only embeds tags into the media file (video_tags) and writes no
+    # show.nfo, so Plex scrapes the bare folder name (fuzzy-matching "About That"
+    # -> "Sorry About That"). The tvshow.nfo title locks the correct show identity.
+    #
+    # episode_title is overridden to the real video title. The built-in
+    # "{episode_date_standardized} - {title}" prefix was written into BOTH the
+    # embedded metadata (video_tags.title) and the NFO (nfo_tags.title), so Plex
+    # showed the upload date as the episode title. The filename still keeps
+    # s{season}.e{episode} - {file_title}, so Plex derives season/episode for
+    # ordering; only the displayed title loses the date prefix.
+    "Plex TV Show by Date (NFO)":
       preset:
         - "Plex TV Show by Date"
+        - "_episode_nfo_tags"
+      overrides:
+        episode_title: "{title}"
+
+    # Full 1080p variant (inherits the NFO writing + real-title override). Used by
+    # "About That" (small Vox/CBC videos -> ~1.07 GiB merger peak, fits tmpfs).
+    "Plex TV Show by Date 1080p":
+      preset:
+        - "Plex TV Show by Date (NFO)"
+
+    # 720p variant (inherits the NFO writing + real-title override; caps the
+    # yt-dlp format at 720p so the download+merge footprint is ~half, fitting the
+    # 2 GiB tmpfs). Used by every other channel.
+    "Plex TV Show by Date 720p":
+      preset:
+        - "Plex TV Show by Date (NFO)"
       format: "(bv*[height<=720][ext=mp4][vcodec~='^((he|a)vc|h26[45])']+ba[ext=m4a]) / (bv[ext=mp4]*+ba[ext=m4a]/b)"
 
 subscriptions.yaml: |
@@ -71,6 +94,6 @@ subscriptions.yaml: |
 
   # "About That" is a CBC playlist. Its 1080p videos are small (max ~0.5 GiB,
   # merger peak ~1.07 GiB), so full 1080p merges fine inside the 2 GiB tmpfs.
-  Plex TV Show by Date:
+  Plex TV Show by Date 1080p:
     = | Only Recent:
       "About That": "https://youtube.com/playlist?list=PLeyJPHbRnGaZeajS8uAtr8cyc19TYBZZ9"
