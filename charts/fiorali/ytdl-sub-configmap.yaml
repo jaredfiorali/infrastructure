@@ -59,12 +59,16 @@ config.yaml: |
         - "Plex TV Show by Date (NFO)"
 
     # 720p variant (inherits the NFO writing + real-title override; caps the
-    # yt-dlp format at 720p so the download+merge footprint is ~half, fitting the
-    # 2 GiB tmpfs). Used by every other channel.
+    # yt-dlp format at 720p AND 30fps so the download+merge footprint stays small.
+    # The greedy bv* selector otherwise grabs the highest-bitrate 720p60 stream
+    # (e.g. f311 @ 3816k / 1.96 GiB for a long gaming doc), and video+audio+output
+    # during the ffmpeg merge exceeds the 2 GiB tmpfs -> [Errno 28] No space left.
+    # Capping fps<=30 picks the 30fps stream (f136, ~620 MiB) -> merger peak ~1.3
+    # GiB. Used by every other channel (watched on a phone, so 30fps is fine).
     "Plex TV Show by Date 720p":
       preset:
         - "Plex TV Show by Date (NFO)"
-      format: "(bv*[height<=720][ext=mp4][vcodec~='^((he|a)vc|h26[45])']+ba[ext=m4a]) / (bv[ext=mp4]*+ba[ext=m4a]/b)"
+      format: "(bv*[height<=720][fps<=30][ext=mp4][vcodec~='^((he|a)vc|h26[45])']+ba[ext=m4a]) / (bv[ext=mp4]*+ba[ext=m4a]/b)"
 
 subscriptions.yaml: |
   # Global overrides applied to every subscription below.
