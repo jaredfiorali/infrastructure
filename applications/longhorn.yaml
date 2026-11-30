@@ -57,7 +57,7 @@ spec:
       - values.yaml
       - longhorn.yaml
     repoURL: ghcr.io/jaredfiorali/helm-charts
-    targetRevision: '0.3.197'
+    targetRevision: '0.3.198'
   syncPolicy:
     automated:
       enabled: false
