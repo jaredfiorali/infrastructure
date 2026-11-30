@@ -1,13 +1,22 @@
 # ytdl-sub keeps config and subscriptions in two separate files:
-#   - config.yaml   : only `configuration` + named `presets` (built-in presets need
-#                     no declaration; they ship inside the image).
+#   - config.yaml   : `configuration` + named `presets`. Built-in presets ("Plex
+#                     TV Show by Date", "Only Recent") ship in the image and need
+#                     no declaration; the custom 720p preset below does.
 #   - subscriptions.yaml : __preset__ global overrides + the channel/playlist
 #                     entries grouped by preset.
 #
-# The prebuilt presets used here are built into the image (no presets: block needed):
-#   "Plex TV Show by Date" : structured show/episode folders + NFO/poster/fanart
-#   "Only Recent"          : keep the N most recent, never store anything older
-#                            than only_recent_date_range
+# Resolution is chosen per-subscription via the preset group:
+#   - "Plex TV Show by Date 720p" : same as the 1080p Plex preset but caps the
+#                                   yt-dlp format at 720p (f136). Merges stay
+#                                   ~half the size, so they fit the 2 GiB tmpfs
+#                                   working dir. Used by every channel.
+#   - "Plex TV Show by Date"      : full 1080p (f137). Used only by "About That"
+#                                   (a Vox playlist) because its 1080p videos are
+#                                   small (max ~0.5 GiB -> ~1.07 GiB merger peak),
+#                                   which fits the 2 GiB tmpfs. Economics Explained
+#                                   (also 1080p) is far higher-bitrate (~1.6 GiB)
+#                                   and does NOT fit -- so it runs the 720p
+#                                   preset like everyone else.
 #
 # In subscriptions.yaml each entry is nested under a preset group. The group
 # header `= | Only Recent:` applies the "Only Recent" retention preset with no
@@ -24,6 +33,15 @@ config.yaml: |
       logs_directory: "/tmp/logs"
     umask: "022"
     working_directory: "/tmp/working"
+  presets:
+    # Same as the 1080p Plex preset, but cap video at 720p so the download+merge
+    # footprint is roughly half (fits the 2 GiB tmpfs). Inherits everything else:
+    # structured show/episode folders, NFO/poster/fanart, mp4 remux. Only the
+    # yt-dlp format selector is overridden.
+    "Plex TV Show by Date 720p":
+      preset:
+        - "Plex TV Show by Date"
+      format: "(bv*[height<=720][ext=mp4][vcodec~='^((he|a)vc|h26[45])']+ba[ext=m4a]) / (bv[ext=mp4]*+ba[ext=m4a]/b)"
 
 subscriptions.yaml: |
   # Global overrides applied to every subscription below.
@@ -37,8 +55,8 @@ subscriptions.yaml: |
       only_recent_date_range: "2months"
       only_recent_sort_by: "upload_date"
 
-  # All shows use the prebuilt Plex preset (structured folders + Plex metadata).
-  Plex TV Show by Date:
+  # Every channel except "About That" caps at 720p (smaller merges, fits tmpfs).
+  Plex TV Show by Date 720p:
     = | Only Recent:
       "TLDR News EU": "https://www.youtube.com/@TLDRnewsEU"
       "TLDR News GLOBAL": "https://www.youtube.com/@TLDRnewsGLOBAL"
@@ -51,5 +69,8 @@ subscriptions.yaml: |
       "Summoning Salt": "https://www.youtube.com/@SummoningSalt"
       "Bluey Français": "https://www.youtube.com/@BlueyFrancais"
 
-      # A playlist is treated as a single show (here named "About That").
+  # "About That" is a CBC playlist. Its 1080p videos are small (max ~0.5 GiB,
+  # merger peak ~1.07 GiB), so full 1080p merges fine inside the 2 GiB tmpfs.
+  Plex TV Show by Date:
+    = | Only Recent:
       "About That": "https://youtube.com/playlist?list=PLeyJPHbRnGaZeajS8uAtr8cyc19TYBZZ9"
