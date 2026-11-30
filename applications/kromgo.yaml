@@ -17,7 +17,7 @@ spec:
       - values.yaml
       - kromgo.yaml
     repoURL: ghcr.io/jaredfiorali/helm-charts
-    targetRevision: '0.3.198'
+    targetRevision: '0.3.199'
   syncPolicy:
     automated:
       enabled: true
