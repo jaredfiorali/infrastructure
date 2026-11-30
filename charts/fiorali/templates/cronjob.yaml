@@ -56,6 +56,10 @@ spec:
                 capabilities:
                   drop:
                     {{- toYaml .Values.containerSecurityContext.capabilities.drop | nindent 20 }}
+                  {{- if .Values.containerSecurityContext.capabilities.add }}
+                  add:
+                    {{- toYaml .Values.containerSecurityContext.capabilities.add | nindent 20 }}
+                  {{- end }}
                 readOnlyRootFilesystem: {{ .Values.containerSecurityContext.readOnlyRootFilesystem }}
                 privileged: {{ .Values.containerSecurityContext.privileged }}
               {{- end }}

@@ -4,7 +4,23 @@ image:
   repository: ghcr.io/jmbannon/ytdl-sub
   tag: latest@sha256:e921f41a64d43d0510f1f9734659d8c00310d174cef3795639c44b2aecd73862
 deployment:
+  enabled: false
+cronjob:
   enabled: true
+  schedule: "0 11,18 * * *"
+  suspend: false
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 1
+  concurrencyPolicy: Forbid
+  restartPolicy: Never
+# Override the entrypoint so the container runs ytdl-sub directly (bypasses the
+# linuxserver.io/S6 init, which needs root to chown + make crontab SUID). Running
+# the CLI directly keeps the container non-root (uid 1000 via podSecurityContext).
+command:
+  exec:
+  - ytdl-sub
+  args:
+  - sub
 resources:
   limits:
     cpu: "2"
@@ -12,12 +28,6 @@ resources:
   requests:
     cpu: 500m
     memory: 1Gi
-probes:
-  exec:
-    command:
-    - sh
-    - -c
-    - ytdl-sub --version
 service:
   enabled: false
 env:
@@ -27,16 +37,6 @@ env:
   value: "1000"
 - name: TZ
   value: "America/Toronto"
-- name: CRON_SCHEDULE
-  value: "0 11,18 * * *"
-- name: CRON_RUN_ON_START
-  value: "false"
-- name: S6_READ_ONLY_ROOT
-  value: "1"
-- name: S6_YES_I_WANT_A_WORLD_WRITABLE_RUN_BECAUSE_KUBERNETES
-  value: "1"
-- name: S6_VERBOSITY
-  value: "2"
 volumeMounts:
 - name: tmp
   mountPath: /config
