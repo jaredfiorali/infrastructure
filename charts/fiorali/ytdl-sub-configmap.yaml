@@ -1,0 +1,79 @@
+config.yaml: |
+  configuration:
+    ffmpeg_path: "/usr/bin/ffmpeg"
+    ffprobe_path: "/usr/bin/ffprobe"
+    file_name_max_bytes: 255
+    # File locks don't work on network mounts, so keep these host-local (/tmp emptyDir).
+    lock_directory: "/tmp/locks"
+    persist_logs:
+      keep_successful_logs: true
+      logs_directory: "/tmp/logs"
+    umask: "022"
+    working_directory: "/tmp/working"
+  presets: {}
+
+subscriptions.yaml: |
+  # ytdl-sub subscriptions. `__preset__` is applied to every subscription below:
+  #   - tv_show         : format each channel/playlist as show/episode folders
+  #   - only_recent_videos: keep only the N most recent entries, prune the rest
+  #   - tv_show_directory : where downloads are written
+  #   - max_videos_kept   : how many recent entries to keep (see note below)
+  __preset__:
+    preset:
+      - "tv_show"
+      - "only_recent_videos"
+    overrides:
+      tv_show_directory: "/media/YouTube"
+      max_videos_kept: 5
+
+  # --- Channels --------------------------------------------------------------
+  TLDR News EU:
+    overrides:
+      tv_show_name: "TLDR News EU"
+      url: "https://www.youtube.com/@TLDRnewsEU"
+  TLDR News GLOBAL:
+    overrides:
+      tv_show_name: "TLDR News GLOBAL"
+      url: "https://www.youtube.com/@TLDRnewsGLOBAL"
+  TLDR News:
+    overrides:
+      tv_show_name: "TLDR News"
+      url: "https://www.youtube.com/@TLDRnews"
+  How Money Works:
+    overrides:
+      tv_show_name: "How Money Works"
+      url: "https://www.youtube.com/@HowMoneyWorks"
+  WSJ:
+    overrides:
+      tv_show_name: "WSJ"
+      url: "https://www.youtube.com/@wsj"
+  TPIR Barker:
+    overrides:
+      tv_show_name: "TPIR Barker"
+      url: "https://www.youtube.com/@TPIRBarker"
+  Bluey Français:
+    overrides:
+      tv_show_name: "Bluey Français"
+      url: "https://www.youtube.com/@BlueyFrancais"
+  Summoning Salt:
+    overrides:
+      tv_show_name: "Summoning Salt"
+      url: "https://www.youtube.com/@SummoningSalt"
+  Economics Explained:
+    overrides:
+      tv_show_name: "Economics Explained"
+      url: "https://www.youtube.com/@EconomicsExplained"
+  kurzgesagt:
+    overrides:
+      tv_show_name: "kurzgesagt"
+      url: "https://www.youtube.com/@kurzgesagt"
+
+  # --- Playlist --------------------------------------------------------------
+  # Session id (&si=...) stripped from the URL. Rename "Playlist" to something
+  # meaningful. Verify the only_recent_videos / max_videos_kept option name
+  # against the docs (couldn't reach them while building this):
+  #   kubectl exec -n downloader deploy/ytdl-sub -- ytdl-sub inspect --match "Playlist" subscriptions.yaml
+  Playlist:
+    overrides:
+      tv_show_name: "Playlist"
+      url: "https://youtube.com/playlist?list=PLeyJPHbRnGaZeajS8uAtr8cyc19TYBZZ9"

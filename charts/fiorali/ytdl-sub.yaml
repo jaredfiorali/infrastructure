@@ -1,0 +1,104 @@
+name: ytdl-sub
+namespace: downloader
+image:
+  repository: ghcr.io/jmbannon/ytdl-sub-gui
+  tag: latest@sha256:02b08d738ee4c9f8a5242fb8561ba6ba8f2cf76bf7e54a5005d1c612d44b19ab
+deployment:
+  enabled: true
+containerPorts:
+- containerPort: 8443
+  name: ytdl
+  protocol: TCP
+resources:
+  limits:
+    cpu: "2"
+    memory: 4Gi
+  requests:
+    cpu: 500m
+    memory: 1Gi
+probes:
+  tcpSocket:
+    port: 8443
+  startupProbe:
+    failureThreshold: 30
+    periodSeconds: 10
+service:
+  enabled: true
+  ports:
+  - name: ytdl
+    port: 8443
+    targetPort: ytdl
+ingress:
+  enabled: true
+env:
+- name: PUID
+  value: "1000"
+- name: PGID
+  value: "1000"
+- name: TZ
+  value: "America/Toronto"
+- name: CRON_SCHEDULE
+  value: "0 11,18 * * *"
+- name: CRON_RUN_ON_START
+  value: "false"
+- name: S6_READ_ONLY_ROOT
+  value: "1"
+- name: S6_YES_I_WANT_A_WORLD_WRITABLE_RUN_BECAUSE_KUBERNETES
+  value: "1"
+- name: S6_VERBOSITY
+  value: "2"
+volumeMounts:
+- name: config
+  mountPath: /config
+- name: ytdl-sub-configmap
+  mountPath: /config/ytdl-sub-configs/config.yaml
+  subPath: config.yaml
+  readOnly: true
+- name: ytdl-sub-configmap
+  mountPath: /config/ytdl-sub-configs/subscriptions.yaml
+  subPath: subscriptions.yaml
+  readOnly: true
+- name: media
+  mountPath: /media
+- name: tmp
+  mountPath: /run
+  subPath: run
+- name: tmp
+  mountPath: /tmp
+  subPath: tmp
+volumes:
+- name: config
+  emptyDir: {}
+- name: ytdl-sub-configmap
+  configMap:
+    name: ytdl-sub-configmap
+    defaultMode: 511
+- name: media
+  persistentVolumeClaim:
+    claimName: media
+- name: tmp
+  emptyDir: {}
+networkpolicy:
+  ingress:
+    internal: true
+  egress:
+    internet: true
+containerSecurityContext:
+  enabled: true
+  readOnlyRootFilesystem: true
+  allowPrivilegeEscalation: true
+  capabilities:
+    drop:
+    - ALL
+    add:
+    - CHOWN
+    - SETUID
+    - SETGID
+  seccompProfile:
+    type: RuntimeDefault
+podAntiAffinity: true
+imageUpdater:
+  enabled: true
+configMap:
+  enabled: true
+  valueFile: ytdl-sub-configmap.yaml
