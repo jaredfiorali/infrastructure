@@ -18,7 +18,7 @@ spec:
       - values.yaml
       - radarr.yaml
     repoURL: ghcr.io/jaredfiorali/helm-charts
-    targetRevision: '0.3.194'
+    targetRevision: '0.3.195'
   syncPolicy:
     automated:
       enabled: true
