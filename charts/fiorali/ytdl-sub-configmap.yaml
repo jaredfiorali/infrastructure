@@ -10,21 +10,23 @@ config.yaml: |
       logs_directory: "/tmp/logs"
     umask: "022"
     working_directory: "/tmp/working"
-  presets: {}
-
-subscriptions.yaml: |
-  # ytdl-sub subscriptions. `__preset__` is applied to every subscription below:
-  #   - tv_show         : format each channel/playlist as show/episode folders
-  #   - only_recent_videos: keep only the N most recent entries, prune the rest
-  #   - tv_show_directory : where downloads are written
-  #   - max_videos_kept   : how many recent entries to keep (see note below)
-  __preset__:
-    preset:
-      - "tv_show"
-      - "only_recent_videos"
-    overrides:
-      tv_show_directory: "/media/YouTube"
-      max_videos_kept: 5
+  presets:
+    # Structured, Plex-ready download: one "show" per channel/playlist, videos
+    # organized by Season (year) / episode, with NFO + poster/fanart so Plex can
+    # match metadata. Only the most recent N entries are kept per subscription.
+    #   Plex TV Show by Date : show/episode folder structure + Plex metadata
+    #   Only Recent         : keep only the N most recent entries, prune the rest
+    #
+    # Verified live against the running image:
+    #   kubectl exec -n downloader deploy/ytdl-sub -- ytdl-sub inspect --match "kurzgesagt" subscriptions.yaml
+    __preset__:
+      preset:
+        - "Plex TV Show by Date"
+        - "Only Recent"
+      overrides:
+        tv_show_directory: "/media/YouTube"
+        only_recent_max_files: 5
+        only_recent_sort_by: "upload_date"
 
   # --- Channels --------------------------------------------------------------
   TLDR News EU:
@@ -69,11 +71,8 @@ subscriptions.yaml: |
       url: "https://www.youtube.com/@kurzgesagt"
 
   # --- Playlist --------------------------------------------------------------
-  # Session id (&si=...) stripped from the URL. Rename "Playlist" to something
-  # meaningful. Verify the only_recent_videos / max_videos_kept option name
-  # against the docs (couldn't reach them while building this):
-  #   kubectl exec -n downloader deploy/ytdl-sub -- ytdl-sub inspect --match "Playlist" subscriptions.yaml
-  Playlist:
+  # Session id (&si=...) stripped from the URL.
+  About That:
     overrides:
-      tv_show_name: "Playlist"
+      tv_show_name: "About That"
       url: "https://youtube.com/playlist?list=PLeyJPHbRnGaZeajS8uAtr8cyc19TYBZZ9"
