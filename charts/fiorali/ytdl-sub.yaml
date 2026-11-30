@@ -54,6 +54,10 @@ volumeMounts:
   mountPath: /run
 - name: tmp
   mountPath: /tmp
+# Working directory (video download + mp4 remux) — memory-backed to avoid disk writes.
+# 2 Gi covers the ~2x remux footprint (input + temp output) of the largest current videos.
+- name: working
+  mountPath: /tmp/working
 volumes:
 - name: ytdl-sub-configmap
   configMap:
@@ -64,6 +68,10 @@ volumes:
     claimName: media
 - name: tmp
   emptyDir: {}
+- name: working
+  emptyDir:
+    medium: Memory
+    sizeLimit: 2Gi
 networkpolicy:
   ingress:
     internal: true
@@ -94,3 +102,51 @@ imageUpdater:
 configMap:
   enabled: true
   valueFile: ytdl-sub-configmap.yaml
+
+# ============================================================================
+# RUNBOOK: YouTube cookies (per-subscription) -- NOT wired up by default
+# ----------------------------------------------------------------------------
+# A logged-in YouTube account's cookies.txt (Netscape format) can reduce
+# JS-challenge / rate-limit blocks on channels that otherwise get throttled.
+# Verified 2026-11-30 against the pinned ytdl-sub image above.
+#
+# HOW IT WORKS (verified):
+#   - `cookiefile` is a ytdl_option, NOT a bare override. In subscriptions.yaml
+#     a cookie-enabled subscription becomes a MAPPING (others stay plain strings):
+#
+#       "TLDR News":
+#         overrides:
+#           subscription_value: "https://www.youtube.com/@TLDRnews"   # URL lives here
+#         ytdl_options:
+#           cookiefile: "/cookies/cookies.txt"                          # the cookie
+#
+#     In mapping form the URL must be set via the `subscription_value` override
+#     (the plain `name: "url"` string form sets it automatically; the mapping
+#     form does not). The mapping still inherits the group's presets
+#     ("Plex TV Show by Date" + retention). A global cookie (one account for all
+#     subs) is simpler: put cookiefile in a custom preset's ytdl_options and use
+#     that preset for every subscription.
+#
+# THE GOTCHA (verified): yt-dlp writes the refreshed cookie jar BACK to the file
+#   on exit. ConfigMap/Secret mounts are read-only, so pointing cookiefile at one
+#   fails with `OSError: Read-only file system` and ends the job in error (the
+#   download still runs, but the run is marked failed). FIX: seed the cookie into
+#   a writable emptyDir via an init container, then point cookiefile there. The
+#   cronjob template renders initContainers (same shape transmission uses):
+#
+#     initContainers:
+#       enabled: true
+#       containers:
+#       - name: seed-cookies
+#         image: docker.io/busybox:stable
+#         command: ["sh","-c","cp /cookie-src/cookies.txt /cookies/cookies.txt && chmod 644 /cookies/cookies.txt"]
+#         volumeMounts:
+#         - {name: cookie-src, mountPath: /cookie-src/cookies.txt, subPath: cookies.txt, readOnly: true}
+#         - {name: cookies,    mountPath: /cookies}
+#     volumes:
+#     - {name: cookie-src, configMap: {name: ytdl-cookies}}   # or a Secret
+#     - {name: cookies,    emptyDir: {}}
+#
+# SECURITY: cookies are a credential. A ConfigMap keeps them in git plaintext; a
+#   Secret is the better home. Either works with the seed pattern above.
+# ============================================================================
