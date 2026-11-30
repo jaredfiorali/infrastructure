@@ -1172,12 +1172,14 @@ automations.yaml: |
       - binary_sensor.secret_stairs_contact
       to: 'on'
     - trigger: event
-      event_type: ring
-      entity_id:
-      - event.side_door_doorbell
-      - event.deck_doorbell
-      - event.front_door_doorbell
-      - event.garage_doorbell
+      target:
+        entity_id:
+        - event.side_door_doorbell
+        - event.deck_doorbell
+        - event.front_door_doorbell
+        - event.garage_doorbell
+      options:
+        event_type: ring
     conditions:
     - condition: template
       value_template: "{{ now().hour < 6 }}"
