@@ -7,7 +7,7 @@ deployment:
   enabled: true
 containerPorts:
 - containerPort: 8443
-  name: ytdl
+  name: ytdl-sub
   protocol: TCP
 resources:
   limits:
@@ -25,9 +25,9 @@ probes:
 service:
   enabled: true
   ports:
-  - name: ytdl
+  - name: ytdl-sub
     port: 8443
-    targetPort: ytdl
+    targetPort: ytdl-sub
 ingress:
   enabled: true
 env:
