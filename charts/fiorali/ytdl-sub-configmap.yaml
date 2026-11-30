@@ -100,4 +100,4 @@ subscriptions.yaml: |
   # merger peak ~1.07 GiB), so full 1080p merges fine inside the 2 GiB tmpfs.
   Plex TV Show by Date 1080p:
     = | Only Recent:
-      "About That": "https://youtube.com/playlist?list=PLeyJPHbRnGaZeajS8uAtr8cyc19TYBZZ9"
+      "About That": "https://youtube.com/playlist?list=PLeyJPHbRnGaZeajS8uAtr8cyc19TYBZZ9&si=iQH6c4QJhJaohckc"
