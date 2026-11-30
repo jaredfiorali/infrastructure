@@ -4,7 +4,7 @@ deployment:
   enabled: true
 image:
   repository: docker.io/imresamu/postgis
-  tag: 17-3.5-alpine@sha256:cd3e4f2acea6d27e5314c70ca478e6e4d2d97b1a4a594de0a7c71456472c65ef
+  tag: 17-3.5-alpine@sha256:dc635e3ca7f74dd119c48e3f2198cb02f1aadefabd471faec30a02a8e2a0efbc
 containerPorts:
 - containerPort: 5432
   name: postgres
