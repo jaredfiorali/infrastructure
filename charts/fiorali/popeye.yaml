@@ -148,7 +148,7 @@ configMap:
         # Excludes excludes certain resources from Popeye scans
         excludes:
           global:
-            fqns: [rx:^kube-, rx:^loki, rx:^longhorn-system, rx:^argocd, rx:^metallb-system, rx:^external-secrets] # => excludes all third party resources
+            fqns: [rx:^kube-, rx:^loki, rx:^longhorn-system, rx:^argocd, rx:^metallb-system, rx:^external-secrets, rx:^langfuse/, rx:^cert-manager/, rx:^clickhouse-operator/] # => excludes all third party resources
             labels:
               app.kubernetes.io/part-of: [kube-state-metrics, kube-prometheus-stack, prometheus-node-exporter] # => excludes all third party resources
               app.kubernetes.io/managed-by: [prometheus-operator] # => excludes all third party resources
@@ -235,7 +235,7 @@ configMap:
                     app: [home-assistant, influxdb, linkding, scrypted, sillytavern, unifi-poller, tdarr, postgres, gatus]
                   codes: [1206] # => Can't match 192.168.0.0/16 (ingress)
                 - labels:
-                    app: [git-sync, romm, kometa, linkding, cloudflared, dawarich-app, dawarich-sidekiq, grafana, plex, prowlarr, flaresolverr, radarr, ssh, sonarr, transmission, tautulli, tdarr, gatus]
+                    app: [git-sync, romm, kometa, linkding, cloudflared, dawarich-app, dawarich-sidekiq, grafana, plex, prowlarr, flaresolverr, radarr, ssh, sonarr, transmission, tautulli, tdarr, gatus, ytdl-sub]
                   codes: [1207] # => Can't match 192.168.0.0/16 (egress)
             # Configure the pods linter for v1/pods.
             pods:
