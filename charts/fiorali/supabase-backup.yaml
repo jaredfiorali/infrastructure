@@ -2,7 +2,7 @@ name: supabase-backup
 namespace: postgres
 image:
   repository: docker.io/imresamu/postgis
-  tag: 17-3.5-alpine@sha256:c7e4985375d8a9583e9bbdb33d0182138fa9a24d22ba9d7cc19362c4827b9038
+  tag: 17-3.5-alpine@sha256:dc635e3ca7f74dd119c48e3f2198cb02f1aadefabd471faec30a02a8e2a0efbc
   pullPolicy: IfNotPresent
 deployment:
   enabled: false
