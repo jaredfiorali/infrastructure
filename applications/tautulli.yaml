@@ -18,7 +18,7 @@ spec:
       - values.yaml
       - tautulli.yaml
     repoURL: ghcr.io/jaredfiorali/helm-charts
-    targetRevision: '0.3.199'
+    targetRevision: '0.3.200'
   syncPolicy:
     automated:
       enabled: true
