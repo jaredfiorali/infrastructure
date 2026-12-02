@@ -1165,7 +1165,7 @@ automations.yaml: |
     - choose:
         - conditions:
             - condition: template
-              value_template: "{{ (trigger.entity_id | default('')) | startswith('alarm_control_panel') }}"
+              value_template: "{{ (trigger.entity_id | default('')).startswith('alarm_control_panel') }}"
           sequence:
             - action: counter.increment
               metadata: {}
@@ -1173,7 +1173,7 @@ automations.yaml: |
                 entity_id: counter.morning_suspicious_alarm
         - conditions:
             - condition: template
-              value_template: "{{ (trigger.entity_id | default('')) | startswith('binary_sensor') }}"
+              value_template: "{{ (trigger.entity_id | default('')).startswith('binary_sensor') }}"
           sequence:
             - action: counter.increment
               metadata: {}
