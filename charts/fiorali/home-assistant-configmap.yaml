@@ -4,11 +4,6 @@ configuration.yaml: |
   # Load frontend themes from the themes folder
   frontend:
     themes: !include_dir_merge_named themes
-  http:
-    # Base URLs so HA emits absolute URLs (OAuth discovery, redirects) when reached
-    # through the Traefik reverse proxy instead of relative paths with no issuer.
-    internal_url: https://home-assistant.fiora.li
-    external_url: https://home-assistant.fiora.li
   automation: !include cm/automations.yaml
   script: !include cm/scripts.yaml
   scene: !include cm/scenes.yaml
