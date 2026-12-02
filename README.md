@@ -491,6 +491,79 @@ classDef k8s_cluster stroke:#1565c0
 classDef external_service stroke:#c2185b
 ```
 
+### Ingress TLS & ACME (Traefik)
+
+All `*.fiora.li` HTTPS is served by the k3s-bundled [Traefik](https://traefik.io) load balancer from a wildcard Let's Encrypt certificate obtained via the **DNS-01 challenge**. Port 80 is blocked externally, so HTTP-01 is not an option, and cert-manager is not used — Traefik's native ACME client (lego) handles it.
+
+| | |
+|---|---|
+| Certificate | `fiora.li` + `*.fiora.li` (wildcard), served to every ingress by the default TLS store via SNI |
+| DNS-01 provider | Cloudflare (DNS-only / proxied); `*.fiora.li` → Traefik LoadBalancer VIP `192.168.21.20` |
+| Credential | Cloudflare API token in secret `traefik-cloudflare-token` (`kube-system`) |
+| Replica count | **1** — the ACME/lego flow does not support more than 1 replica |
+
+The current configuration is kept as cluster state via a `HelmChartConfig` and is saved for rebuilds at [`charts/traefik-helmchartconfig.yaml`](charts/traefik-helmchartconfig.yaml) (apply with `kubectl apply -f charts/traefik-helmchartconfig.yaml`). Nothing here is committed to the repo; the API token lives only in the cluster secret.
+
+#### The DNS intercept gotcha
+
+This network forces **all** DNS (port 53) to a Cloudflare Zero Trust recursive resolver — including queries aimed directly at the authoritative nameservers (`bill`/`cruz.ns.cloudflare.com`) and public resolvers (`1.1.1.1`, `8.8.8.8`). See [DNS](#dns).
+
+lego verifies a DNS-01 challenge by querying the zone's authoritative nameserver with recursion-desired `RD=0`. The intercept redirects that query to a *recursive* resolver, which returns an empty `NOERROR` (it is not authoritative), so lego's local propagation check never sees the record it just published — even though the record is live and Let's Encrypt validates it correctly against Cloudflare's real authoritative servers.
+
+The fix is to **disable lego's local propagation check** and let Let's Encrypt validate directly:
+
+```yaml
+certificatesResolvers:
+  letsencrypt:
+    acme:
+      dnsChallenge:
+        provider: cloudflare
+        resolvers: ["1.1.1.1:53"]
+        propagation:
+          disableChecks: true     # skip the intercept-broken local pre-check
+          delayBeforeChecks: 60s    # safety margin before notifying ACME
+```
+
+(`disableChecks` + `delayBeforeChecks` are Traefik v3 field names; on Traefik v2 they are `disablePropagationCheck: true` and `delayBeforeCheck`.)
+
+Two other cluster-specific settings in the same `HelmChartConfig`:
+- `deployment.hostAliases` maps the `bill`/`cruz` Cloudflare nameservers to their IPv4 addresses. This cluster has no IPv6 route and CoreDNS hands out IPv6 for the NS names, which makes IPv6-first lego fail to reach them.
+- `acme.storage` is an `emptyDir`, not a PVC (Longhorn could not mount the PVC on all nodes).
+
+#### Creating the API-token secret (rebuild)
+
+The token is never stored in the repo. Create the secret from your own environment variable:
+
+```bash
+export CF_DNS_API_TOKEN='cfut_your-token-here'   # your Cloudflare API token
+kubectl create secret generic traefik-cloudflare-token -n kube-system \
+  --from-literal=token="$CF_DNS_API_TOKEN"
+```
+
+#### Staging first, then production
+
+Always issue against Let's Encrypt **staging** first, verify, then flip to production by changing only `caServer`:
+
+```diff
+- caServer: https://acme-staging-v02.api.letsencrypt.org/directory
++ caServer: https://acme-v02.api.letsencrypt.org/directory
+```
+
+Because `acme.json` is an `emptyDir`, the resulting rollout gives lego a fresh ACME account and it re-issues the wildcard from production. Verify the served certificate:
+
+```bash
+kubectl get helmchartconfig traefik -n kube-system -o yaml | grep caServer
+echo | openssl s_client -connect 192.168.21.20:443 -servername sonarr.fiora.li 2>/dev/null \
+  | openssl x509 -noout -subject -issuer
+```
+
+A **production** issuer reads `...CN=YR1` (no `(STAGING)` prefix); staging reads `...(STAGING) Dastardly Durum YR1`.
+
+#### Notes
+- Port 80 is blocked externally — DNS-01 is required.
+- `acme.json` (emptyDir) holds the account key and issued certificates; deleting the Traefik pod resets it to a fresh account.
+- The `alloy-ingress` (`loki` ns) logs `service port not found` — harmless; its backend port is 0. Set it to a real port to silence the noise.
+
 ### VPN
 
 Trusted devices are configured with a [wireguard client provided by Unifi](https://help.ui.com/hc/en-us/articles/115005445768-UniFi-Gateway-WireGuard-VPN-Server), which automatically connects to the VPN when the device has left the local network.

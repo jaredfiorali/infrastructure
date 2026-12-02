@@ -1,0 +1,82 @@
+apiVersion: helm.cattle.io/v1
+kind: HelmChartConfig
+metadata:
+  name: traefik
+  namespace: kube-system
+spec:
+  # Reusable on a cluster rebuild. Apply with:
+  #   kubectl apply -f charts/traefik-helmchartconfig.yaml
+  #
+  # This customizes the k3s-bundled Traefik (appVersion 3.7.x) WITHOUT
+  # forking the chart. Values are injected via spec.valuesContent (NOT
+  # spec.values) because k3s re-marshals spec.values into a breaking
+  # pipe-block.
+  #
+  # Secrets: the CF_DNS_API_TOKEN env var below references the secret
+  # "traefik-cloudflare-token" (kube-system) by name/key ONLY. The token
+  # value is intentionally NOT stored here. Create the secret from your
+  # own environment variable on rebuild:
+  #   kubectl create secret generic traefik-cloudflare-token -n kube-system \
+  #     --from-literal=token="$CF_DNS_API_TOKEN"
+  valuesContent: |
+    certificatesResolvers:
+      letsencrypt:
+        acme:
+          email: jaredfiorali@gmail.com
+          caServer: https://acme-v02.api.letsencrypt.org/directory
+          storage: /data/acme.json
+          dnsChallenge:
+            provider: cloudflare
+            resolvers:
+              - "1.1.1.1:53"
+            propagation:
+              # DNS-01 propagation check disabled: this cluster transparently
+              # redirects ALL DNS queries (incl. direct NS + 1.1.1.1) to a
+              # Cloudflare Gateway recursive resolver, which returns empty NOERROR
+              # for authoritative-NS queries (RD=0). lego's local pre-check can
+              # never see the record, so disable it and let Let's Encrypt validate
+              # directly against Cloudflare's real authoritative servers.
+              disableChecks: true
+              delayBeforeChecks: 60s
+              requireAllRNS: false
+
+    env:
+      - name: CF_DNS_API_TOKEN
+        valueFrom:
+          secretKeyRef:
+            name: traefik-cloudflare-token
+            key: token
+
+    tlsStore:
+      default:
+        defaultGeneratedCert:
+          resolver: letsencrypt
+          domain:
+            main: fiora.li
+            sans:
+              - "*.fiora.li"
+
+    deployment:
+      # Force lego's ACME DNS-01 propagation check to query Cloudflare's
+      # authoritative nameservers over IPv4 only. This cluster has no IPv6
+      # route, and CoreDNS hands out IPv6 addresses for bill/cruz.ns.cloudflare.com,
+      # which makes lego (Go, IPv6-first) fail to reach the authoritative NS.
+      hostAliases:
+        - ip: "108.162.193.74"
+          hostnames:
+            - "bill.ns.cloudflare.com"
+        - ip: "172.64.33.74"
+          hostnames:
+            - "bill.ns.cloudflare.com"
+        - ip: "173.245.59.74"
+          hostnames:
+            - "bill.ns.cloudflare.com"
+        - ip: "108.162.192.88"
+          hostnames:
+            - "cruz.ns.cloudflare.com"
+        - ip: "172.64.32.88"
+          hostnames:
+            - "cruz.ns.cloudflare.com"
+        - ip: "173.245.58.88"
+          hostnames:
+            - "cruz.ns.cloudflare.com"
