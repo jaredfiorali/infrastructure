@@ -144,8 +144,12 @@ configuration.yaml: |
       name: Morning Indoor Motion
     morning_outdoor_motion:
       name: Morning Outdoor Motion
-    morning_suspicious:
-      name: Morning Suspicious
+    morning_suspicious_alarm:
+      name: Morning Suspicious Alarm
+    morning_suspicious_linger:
+      name: Morning Suspicious Linger
+    morning_suspicious_multicam:
+      name: Morning Suspicious Multicamera
     morning_perimeter:
       name: Morning Perimeter
     morning_camera_person:
@@ -158,7 +162,6 @@ configuration.yaml: |
     morning_brief_home:
       name: Morning Brief Home
       mode: text
-      max: 1000
     morning_last_person_camera:
       name: Morning Last Person Camera
       mode: text
@@ -1159,17 +1162,30 @@ automations.yaml: |
     - condition: template
       value_template: "{{ now().hour < 6 }}"
     actions:
-    - action: counter.increment
-      metadata: {}
-      target:
-        entity_id: counter.morning_suspicious
-    - action: input_text.set_value
-      metadata: {}
-      target:
-        entity_id: input_text.morning_suspicious_location
-      data:
-        value: >-
-          {% set n = trigger.entity_id.split('.')[1] %}{% set n = n.replace('_person_detected','').replace('_system','') %}{{ n.split('_') | map('capitalize') | join(' ') }}
+    - choose:
+        - conditions:
+            - condition: template
+              value_template: "{{ (trigger.entity_id | default('')) | startswith('alarm_control_panel') }}"
+          sequence:
+            - action: counter.increment
+              metadata: {}
+              target:
+                entity_id: counter.morning_suspicious_alarm
+        - conditions:
+            - condition: template
+              value_template: "{{ (trigger.entity_id | default('')) | startswith('binary_sensor') }}"
+          sequence:
+            - action: counter.increment
+              metadata: {}
+              target:
+                entity_id: counter.morning_suspicious_linger
+            - action: input_text.set_value
+              metadata: {}
+              target:
+                entity_id: input_text.morning_suspicious_location
+              data:
+                value: >-
+                  {% set n = trigger.entity_id.split('.')[1] %}{% set n = n.replace('_person_detected','') %}{{ n.split('_') | map('capitalize') | join(' ') }}
     mode: single
   - id: '1795790200030'
     alias: Morning - Count Perimeter (Overnight)
@@ -1295,14 +1311,14 @@ automations.yaml: |
         entity_id: input_text.morning_history
       data:
         value: >-
-          {% set i = states('counter.morning_indoor_motion') | int(0) %}{% set o = states('counter.morning_outdoor_motion') | int(0) %}{% set p = states('counter.morning_perimeter') | int(0) %}{% set pe = states('counter.morning_camera_person') | int(0) %}{% set av = states('counter.morning_camera_animal_vehicle') | int(0) %}{% set l = states('counter.morning_indoor_light') | int(0) %}{% set sup = states('counter.morning_suspicious') | int(0) %}{% set hist = states('input_text.morning_history') %}{% if hist == 'unknown' %}{% set hist = '' %}{% endif %}{% set row = i ~ '|' ~ o ~ '|' ~ p ~ '|' ~ pe ~ '|' ~ av ~ '|' ~ l ~ '|' ~ sup %}{% set nl = '\n' %}{% set kept = (hist.split('\n') | reject('equalto', '') | list) %}{% set withnew = kept + [row] %}{% set rev = withnew | reverse | list %}{% set out = namespace(s='') %}{% for r in rev %}{% set cand = (r ~ (nl if out.s else '') ~ out.s) %}{% if (cand | length) <= 250 %}{% set out.s = cand %}{% endif %}{% endfor %}{{ out.s }}
+          {% set i = states('counter.morning_indoor_motion') | int(0) %}{% set o = states('counter.morning_outdoor_motion') | int(0) %}{% set p = states('counter.morning_perimeter') | int(0) %}{% set pe = states('counter.morning_camera_person') | int(0) %}{% set av = states('counter.morning_camera_animal_vehicle') | int(0) %}{% set l = states('counter.morning_indoor_light') | int(0) %}{% set sal = states('counter.morning_suspicious_alarm') | int(0) %}{% set slinger = states('counter.morning_suspicious_linger') | int(0) %}{% set smc = states('counter.morning_suspicious_multicam') | int(0) %}{% set hist = states('input_text.morning_history') %}{% if hist == 'unknown' %}{% set hist = '' %}{% endif %}{% set row = i ~ '|' ~ o ~ '|' ~ p ~ '|' ~ pe ~ '|' ~ av ~ '|' ~ l ~ '|' ~ sal ~ '|' ~ slinger ~ '|' ~ smc %}{% set nl = '\n' %}{% set kept = (hist.split('\n') | reject('equalto', '') | list) %}{% set withnew = kept + [row] %}{% set rev = withnew | reverse | list %}{% set out = namespace(s='') %}{% for r in rev %}{% set cand = (r ~ (nl if out.s else '') ~ out.s) %}{% if (cand | length) <= 250 %}{% set out.s = cand %}{% endif %}{% endfor %}{{ out.s }}
     - action: input_text.set_value
       metadata: {}
       target:
         entity_id: input_text.morning_brief_home
       data:
         value: >-
-          {% set hist = states('input_text.morning_history') %}{% if hist == 'unknown' %}{% set hist = '' %}{% endif %}{% set nl = '\n' %}{% set i = states('counter.morning_indoor_motion') | int(0) %}{% set o = states('counter.morning_outdoor_motion') | int(0) %}{% set p = states('counter.morning_perimeter') | int(0) %}{% set pe = states('counter.morning_camera_person') | int(0) %}{% set av = states('counter.morning_camera_animal_vehicle') | int(0) %}{% set l = states('counter.morning_indoor_light') | int(0) %}{% set sup = states('counter.morning_suspicious') | int(0) %}{% set allrows = (hist.split('\n') | reject('equalto', '') | list) %}{% set n = allrows | length %}{% set have_baseline = (n >= 7) %}{% set cats = [['indoor motion', i, 0], ['outdoor motion', o, 1], ['perimeter', p, 2], ['people', pe, 3], ['animals/vehicles', av, 4], ['indoor lights', l, 5], ['suspicious', sup, 6]] %}{% set pns = namespace(items=[]) %}{% for name, val, ci in cats %}{% set lns = namespace(col=[]) %}{% for r in allrows %}{% set lns.col = lns.col + [r.split('|')[ci] | int(0)] %}{% endfor %}{% set col = lns.col %}{% set s = col | sum %}{% set m = (s / n) if n > 0 else 0 %}{% set qns = namespace(sq=0) %}{% for v in col %}{% set qns.sq = qns.sq + ((v - m) ** 2) %}{% endfor %}{% set sq = qns.sq %}{% set var = (sq / n) if n > 0 else 0 %}{% set trend = 'stable' %}{% if n >= 4 %}{% set n_old = (n // 2) %}{% set n_new = n - n_old %}{% set col_old = col[0 : n_old] %}{% set col_new = col[n_old :] %}{% set s_old = col_old | sum %}{% set s_new = col_new | sum %}{% set mo = (s_old / n_old) if n_old > 0 else 0 %}{% set mn = (s_new / n_new) if n_new > 0 else 0 %}{% if mo > 0 %}{% if mn > mo * 1.15 %}{% set trend = 'rising' %}{% elif mn < mo * 0.85 %}{% set trend = 'declining' %}{% endif %}{% endif %}{% endif %}{% set flag = (val > m) and ((val - m) ** 2 >= 4 * var) and (val >= 2 or m >= 3) and have_baseline %}{% set pns.items = pns.items + [{'name': name, 'val': val, 'mean': m, 'n': n, 'trend': trend, 'flag': flag}] %}{% endfor %}{% set profile = pns.items %}{% set flags = profile | selectattr('flag', 'equalto', true) | list %}{% set uds = namespace(items=[]) %}{% for e in profile %}{% if e.n >= 7 and e.mean > 0 %}{% set d = e.val - e.mean %}{% if d > e.mean * 0.2 %}{% set uds.items = uds.items + [e.name ~ ' up'] %}{% elif d < -e.mean * 0.2 %}{% set uds.items = uds.items + [e.name ~ ' down'] %}{% endif %}{% endif %}{% endfor %}{% set updown = uds.items %}{% set rns = namespace(txt='') %}{% for f in flags %}{% set rns.txt = rns.txt ~ (', ' if rns.txt else '') ~ f.name ~ '=' ~ f.val %}{% endfor %}{% set review = rns.txt %}{% set vs = '' %}{% if not have_baseline %}{% set vs = 'still learning your pattern (comparisons sharpen after ~7 nights).' %}{% elif flags %}{% set vs = 'spike tonight: ' ~ review ~ '.' %}{% elif updown %}{% set vs = updown | join(', ') ~ '.' %}{% else %}{% set vs = 'all within normal.' %}{% endif %}{% set fields = namespace(items=[]) %}{% if i > 0 %}{% set fields.items = fields.items + ['indoor motion ' ~ i] %}{% endif %}{% if o > 0 %}{% set fields.items = fields.items + ['outdoor motion ' ~ o] %}{% endif %}{% if p > 0 %}{% set fields.items = fields.items + ['perimeter ' ~ p] %}{% endif %}{% if pe > 0 %}{% set fields.items = fields.items + ['people ' ~ pe] %}{% endif %}{% if av > 0 %}{% set fields.items = fields.items + ['animals/vehicles ' ~ av] %}{% endif %}{% set ll = states('input_text.morning_light_location') %}{% if ll == 'unknown' %}{% set ll = '' %}{% endif %}{% if l > 0 %}{% set lloc = ' (' ~ ll.lower() ~ ')' if ll not in ('','unknown','unavailable') else '' %}{% set fields.items = fields.items + ['lights left on: ' ~ l ~ lloc] %}{% endif %}{% set sl = states('input_text.morning_suspicious_location') %}{% if sl == 'unknown' %}{% set sl = '' %}{% endif %}{% if sup > 0 %}{% set sloc = ' (' ~ sl.lower() ~ ')' if sl not in ('','unknown','unavailable') else '' %}{% set fields.items = fields.items + ['suspicious events: ' ~ sup ~ sloc] %}{% endif %}{% set fieldstr = fields.items | join(', ') %}{% if fieldstr == '' %}{% set fieldstr = 'a quiet night' %}{% endif %}{% set brief = 'Overnight home activity (midnight to 6 AM): ' ~ fieldstr ~ '.' %}{% set brief = brief ~ nl ~ 'Vs usual: ' ~ vs %}{% set vstate = states('vacuum.kitchen') | lower %}{% set verr = states('sensor.kitchen_vacuum_error') %}{% set vcat = 'complete' %}{% if vstate in ('unknown','unavailable') or verr in ('unknown','unavailable') %}{% set vcat = 'unknown' %}{% elif verr not in ('none','') %}{% set vcat = 'stuck' %}{% elif vstate in ('cleaning','paused','returning_to_dock','returning dock') %}{% set vcat = 'running' %}{% elif vstate in ('error','fault','charging problem','buggy charging') %}{% set vcat = 'stuck' %}{% endif %}{% set vline = namespace(txt='') %}{% if vcat == 'stuck' %}{% set vline.txt = 'Robot vacuum got stuck: ' ~ (verr | replace('_',' ')) ~ '.' %}{% elif vcat == 'running' %}{% set vline.txt = 'Robot vacuum is still running.' %}{% endif %}{% if vline.txt != '' %}{% set brief = brief ~ nl ~ vline.txt %}{% endif %}{{ brief[:400] }}{% if (brief | length) > 400 %}...{% endif %}
+          {% set hist = states('input_text.morning_history') %}{% if hist == 'unknown' %}{% set hist = '' %}{% endif %}{% set nl = '\n' %}{% set i = states('counter.morning_indoor_motion') | int(0) %}{% set o = states('counter.morning_outdoor_motion') | int(0) %}{% set p = states('counter.morning_perimeter') | int(0) %}{% set pe = states('counter.morning_camera_person') | int(0) %}{% set av = states('counter.morning_camera_animal_vehicle') | int(0) %}{% set l = states('counter.morning_indoor_light') | int(0) %}{% set sal = states('counter.morning_suspicious_alarm') | int(0) %}{% set slinger = states('counter.morning_suspicious_linger') | int(0) %}{% set smc = states('counter.morning_suspicious_multicam') | int(0) %}{% set allrows = (hist.split('\n') | reject('equalto', '') | list) %}{% set n = allrows | length %}{% set have_baseline = (n >= 7) %}{% set cats = [['indoor motion', i, 0], ['outdoor motion', o, 1], ['perimeter', p, 2], ['people', pe, 3], ['animals/vehicles', av, 4], ['indoor lights', l, 5], ['suspicious alarm', sal, 6], ['suspicious linger', slinger, 7], ['suspicious multicam', smc, 8]] %}{% set pns = namespace(items=[]) %}{% for name, val, ci in cats %}{% set lns = namespace(col=[]) %}{% for r in allrows %}{% set parts = (r.split('|') + ['0','0','0','0','0','0','0','0','0']) %}{% set lns.col = lns.col + [parts[ci] | int(0)] %}{% endfor %}{% set col = lns.col %}{% set s = col | sum %}{% set m = (s / n) if n > 0 else 0 %}{% set qns = namespace(sq=0) %}{% for v in col %}{% set qns.sq = qns.sq + ((v - m) ** 2) %}{% endfor %}{% set sq = qns.sq %}{% set var = (sq / n) if n > 0 else 0 %}{% set trend = 'stable' %}{% if n >= 4 %}{% set n_old = (n // 2) %}{% set n_new = n - n_old %}{% set col_old = col[0 : n_old] %}{% set col_new = col[n_old :] %}{% set s_old = col_old | sum %}{% set s_new = col_new | sum %}{% set mo = (s_old / n_old) if n_old > 0 else 0 %}{% set mn = (s_new / n_new) if n_new > 0 else 0 %}{% if mo > 0 %}{% if mn > mo * 1.15 %}{% set trend = 'rising' %}{% elif mn < mo * 0.85 %}{% set trend = 'declining' %}{% endif %}{% endif %}{% endif %}{% set flag = (val > m) and ((val - m) ** 2 >= 4 * var) and (val >= 2 or m >= 3) and have_baseline %}{% set pns.items = pns.items + [{'name': name, 'val': val, 'mean': m, 'n': n, 'trend': trend, 'flag': flag}] %}{% endfor %}{% set profile = pns.items %}{% set flags = profile | selectattr('flag', 'equalto', true) | list %}{% set uds = namespace(items=[]) %}{% for e in profile %}{% if e.n >= 7 and e.mean > 0 %}{% set d = e.val - e.mean %}{% if d > e.mean * 0.2 %}{% set uds.items = uds.items + [e.name ~ ' up'] %}{% elif d < -e.mean * 0.2 %}{% set uds.items = uds.items + [e.name ~ ' down'] %}{% endif %}{% endif %}{% endfor %}{% set updown = uds.items %}{% set rns = namespace(txt='') %}{% for f in flags %}{% set rns.txt = rns.txt ~ (', ' if rns.txt else '') ~ f.name ~ '=' ~ f.val %}{% endfor %}{% set review = rns.txt %}{% set vs = '' %}{% if not have_baseline %}{% set vs = 'still learning your pattern (comparisons sharpen after ~7 nights).' %}{% elif flags %}{% set vs = 'spike tonight: ' ~ review ~ '.' %}{% elif updown %}{% set vs = updown | join(', ') ~ '.' %}{% else %}{% set vs = 'all within normal.' %}{% endif %}{% set fields = namespace(items=[]) %}{% if i > 0 %}{% set fields.items = fields.items + ['indoor motion ' ~ i] %}{% endif %}{% if o > 0 %}{% set fields.items = fields.items + ['outdoor motion ' ~ o] %}{% endif %}{% if p > 0 %}{% set fields.items = fields.items + ['perimeter ' ~ p] %}{% endif %}{% if pe > 0 %}{% set fields.items = fields.items + ['people ' ~ pe] %}{% endif %}{% if av > 0 %}{% set fields.items = fields.items + ['animals/vehicles ' ~ av] %}{% endif %}{% set ll = states('input_text.morning_light_location') %}{% if ll == 'unknown' %}{% set ll = '' %}{% endif %}{% if l > 0 %}{% set lloc = ' (' ~ ll.lower() ~ ')' if ll not in ('','unknown','unavailable') else '' %}{% set fields.items = fields.items + ['lights left on: ' ~ l ~ lloc] %}{% endif %}{% set sl = states('input_text.morning_suspicious_location') %}{% if sl == 'unknown' %}{% set sl = '' %}{% endif %}{% set susp = namespace(items=[]) %}{% if sal > 0 %}{% set susp.items = susp.items + ['alarm triggered (' ~ sal ~ ')'] %}{% endif %}{% if slinger > 0 %}{% set slloc = ' at the ' ~ sl.lower() if sl not in ('','unknown','unavailable') else '' %}{% set susp.items = susp.items + ['a person lingered' ~ slloc ~ ' (' ~ slinger ~ ')'] %}{% endif %}{% if smc > 0 %}{% set susp.items = susp.items + ['someone moving between cameras (' ~ smc ~ ')'] %}{% endif %}{% set suspstr = susp.items | join(', ') %}{% if suspstr != '' %}{% set fields.items = fields.items + ['suspicious: ' ~ suspstr] %}{% endif %}{% set fieldstr = fields.items | join(', ') %}{% if fieldstr == '' %}{% set fieldstr = 'a quiet night' %}{% endif %}{% set brief = 'Overnight home activity (midnight to 6 AM): ' ~ fieldstr ~ '.' %}{% set brief = brief ~ nl ~ 'Vs usual: ' ~ vs %}{% set vstate = states('vacuum.kitchen') | lower %}{% set verr = states('sensor.kitchen_vacuum_error') %}{% set vcat = 'complete' %}{% if vstate in ('unknown','unavailable') or verr in ('unknown','unavailable') %}{% set vcat = 'unknown' %}{% elif verr not in ('none','') %}{% set vcat = 'stuck' %}{% elif vstate in ('cleaning','paused','returning_to_dock','returning dock') %}{% set vcat = 'running' %}{% elif vstate in ('error','fault','charging problem','buggy charging') %}{% set vcat = 'stuck' %}{% endif %}{% set vline = namespace(txt='') %}{% if vcat == 'stuck' %}{% set vline.txt = 'Robot vacuum got stuck: ' ~ (verr | replace('_',' ')) ~ '.' %}{% elif vcat == 'running' %}{% set vline.txt = 'Robot vacuum is still running.' %}{% endif %}{% if vline.txt != '' %}{% set brief = brief ~ nl ~ vline.txt %}{% endif %}{{ brief[:400] }}{% if (brief | length) > 400 %}...{% endif %}
     mode: single
   - id: '1795790200024'
     alias: Morning - Detect Multi-Camera Person (60s)
@@ -1332,7 +1348,7 @@ automations.yaml: |
           - action: counter.increment
             metadata: {}
             target:
-              entity_id: counter.morning_suspicious
+              entity_id: counter.morning_suspicious_multicam
     - action: input_number.set_value
       metadata: {}
       target:
@@ -1359,7 +1375,9 @@ automations.yaml: |
         entity_id:
         - counter.morning_indoor_motion
         - counter.morning_outdoor_motion
-        - counter.morning_suspicious
+        - counter.morning_suspicious_alarm
+        - counter.morning_suspicious_linger
+        - counter.morning_suspicious_multicam
         - counter.morning_perimeter
         - counter.morning_camera_person
         - counter.morning_camera_animal_vehicle
