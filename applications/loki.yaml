@@ -158,7 +158,7 @@ spec:
       - values.yaml
       - loki.yaml
     repoURL: ghcr.io/jaredfiorali/helm-charts
-    targetRevision: '0.3.213'
+    targetRevision: '0.3.214'
   syncPolicy:
     automated:
       enabled: true
