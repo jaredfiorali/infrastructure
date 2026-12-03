@@ -21,7 +21,7 @@ spec:
       - values.yaml
       - prowlarr.yaml
     repoURL: ghcr.io/jaredfiorali/helm-charts
-    targetRevision: '0.3.212'
+    targetRevision: '0.3.213'
   syncPolicy:
     automated:
       enabled: true
