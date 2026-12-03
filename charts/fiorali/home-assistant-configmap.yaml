@@ -162,7 +162,7 @@ configuration.yaml: |
     morning_brief_home:
       name: Morning Brief Home
       mode: text
-      max: 512
+      max: 255
     morning_last_person_camera:
       name: Morning Last Person Camera
       mode: text
