@@ -81,6 +81,12 @@ subscriptions.yaml: |
       only_recent_max_files: 5
       only_recent_date_range: "2months"
       only_recent_sort_by: "upload_date"
+    # Pass a logged-in YouTube session to yt-dlp so it isn't flagged as a bot.
+    # The cookie is seeded into a writable emptyDir by the seed-cookies init
+    # container (ytdl-sub.yaml); yt-dlp rewrites the jar on exit, so cookiefile
+    # MUST point at a writable path, never the read-only Secret/ConfigMap mount.
+    ytdl_options:
+      cookiefile: "/cookies/cookies.txt"
 
   # Every channel except "About That" caps at 720p (smaller merges, fits tmpfs).
   Plex TV Show by Date 720p:
