@@ -93,7 +93,7 @@ env:
   - name: REDIS_PORT
     value: '6379'
   - name: SCAN_WORKERS
-    value: '4'
+    value: '2'
   - name: WEB_SERVER_CONCURRENCY
     value: '4'
   - name: ROMM_AUTH_SECRET_KEY
