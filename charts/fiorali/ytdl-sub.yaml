@@ -34,6 +34,13 @@ initContainers:
     volumeMounts:
     - {name: cookie-src, mountPath: /cookie-src/cookies.txt, subPath: cookies.txt, readOnly: true}
     - {name: cookies, mountPath: /cookies}
+    resources:
+      limits:
+        cpu: "500m"
+        memory: 128Mi
+      requests:
+        cpu: 25m
+        memory: 16Mi
 resources:
   limits:
     cpu: "2"

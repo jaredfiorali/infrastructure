@@ -176,7 +176,7 @@ configMap:
             cronjobs:
               instances:
                 - labels:
-                    app: [popeye, git-sync, kometa, supabase-backup]
+                    app: [popeye, git-sync, kometa, supabase-backup, ytdl-sub]
                   codes: [1501] # => Cronjob not ready
                 - containers: [kometa-init, home-assistant-init]
                   codes: [101] # => Image tagged 'latest' in use
