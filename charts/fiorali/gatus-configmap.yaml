@@ -47,6 +47,10 @@ config.yaml: |
       url: http://transmission.fiora.li/transmission/rpc
       group: media management
       conditions: ["[STATUS] == 409"]
+    - name: metube
+      url: http://metube.fiora.li
+      group: media management
+      conditions: ["[STATUS] == 200"]
     - name: home-assistant
       url: http://home-assistant.fiora.li/manifest.json
       group: home security

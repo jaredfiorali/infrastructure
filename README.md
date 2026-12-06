@@ -62,6 +62,7 @@ Each application is defined in the [charts/fiorali](./charts/fiorali) directory.
 | [sonarr](https://sonarr.tv)                                   | ●○○       | ![Up](https://img.shields.io/endpoint?url=https://jaredfiorali.github.io/infrastructure/sonarr_uptime.json&style=flat-square&label=Up&nbsp;24h)&nbsp;[![Latency&nbsp;24h](https://img.shields.io/endpoint?url=https://jaredfiorali.github.io/infrastructure/media-management_sonarr.json&style=flat-square&label=Latency&nbsp;24h)](https://jaredfiorali.github.io/infrastructure/badges/media-management_sonarr-chart.svg)                   | TV Show indexer                                                          |
 | [tautulli](https://tautulli.com)                              | ●○○       | ![Up](https://img.shields.io/endpoint?url=https://jaredfiorali.github.io/infrastructure/tautulli_uptime.json&style=flat-square&label=Up&nbsp;24h)&nbsp;[![Latency&nbsp;24h](https://img.shields.io/endpoint?url=https://jaredfiorali.github.io/infrastructure/media-management_tautulli.json&style=flat-square&label=Latency&nbsp;24h)](https://jaredfiorali.github.io/infrastructure/badges/media-management_tautulli-chart.svg)             | Keeps track of various statistics for Plex                               |
 | [transmission](https://transmissionbt.com)                    | ●○○       | ![Up](https://img.shields.io/endpoint?url=https://jaredfiorali.github.io/infrastructure/transmission_uptime.json&style=flat-square&label=Up&nbsp;24h)&nbsp;[![Latency&nbsp;24h](https://img.shields.io/endpoint?url=https://jaredfiorali.github.io/infrastructure/media-management_transmission.json&style=flat-square&label=Latency&nbsp;24h)](https://jaredfiorali.github.io/infrastructure/badges/media-management_transmission-chart.svg) | Torrent downloader                                                       |
+| [metube](https://github.com/alexta69/metube)                  | ●○○       |![Up](https://img.shields.io/endpoint?url=https://jaredfiorali.github.io/infrastructure/metube_uptime.json&style=flat-square&label=Up&nbsp;24h)&nbsp;[![Latency&nbsp;24h](https://img.shields.io/endpoint?url=https://jaredfiorali.github.io/infrastructure/media-management_metube.json&style=flat-square&label=Latency&nbsp;24h)](https://jaredfiorali.github.io/infrastructure/badges/media-management_metube-chart.svg)                    | One-off YouTube downloader                                               |
 | [gluetun](https://github.com/qdm12/gluetun)                   | ●○○       | | VPN sidecar for transmission                                             |
 
 #### Kubernetes Core
@@ -617,6 +618,7 @@ Here's a list of all the services that can be reached via a web portal (within t
 - [kromgo](http://kromgo.fiora.li)
 - [linkding](http://linkding.fiora.li)
 - [longhorn](http://longhorn.fiora.li)
+- [metube](http://metube.fiora.li)
 - [plex](http://plex.fiora.li)
 - [prometheus](http://prometheus.fiora.li)
 - [prowlarr](http://prowlarr.fiora.li)

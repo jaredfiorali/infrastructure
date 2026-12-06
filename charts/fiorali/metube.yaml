@@ -1,0 +1,170 @@
+# MeTube = self-hosted web UI for yt-dlp. One-off, on-demand downloads of any
+# URL (single video / playlist / channel) straight from your phone's browser at
+# metube.fiora.li. Deliberately NOT run through ytdl-sub: no presets, NFO tags
+# or "Only Recent" retention -- you get the raw video file in /media/YouTube/random.
+# That's the point of a separate tool: ytdl-sub stays the scheduled subscription
+# engine; MeTube is the "grab this one thing right now" escape hatch.
+#
+# Image model: ghcr.io/alexta69/metube is a SINGLE combined container (web UI +
+# yt-dlp backend on port 8081), multi-arch (amd64/arm64) -- fits the Fiorali
+# single-container Deployment template directly. Pinned to the platform-agnostic
+# OCI index digest so both RPi arches resolve the same image.
+name: metube
+namespace: downloader
+deployment:
+  enabled: true
+replicaCount: 1
+image:
+  repository: ghcr.io/alexta69/metube
+  tag: latest@sha256:c423654da5b9d29b02a8092713607b906d63d17fd7e0a2f52228218a0d3e2a7b
+containerPorts:
+- containerPort: 8081
+  name: metube
+resources:
+  # Mostly idle web server; downloads are occasional. yt-dlp+ffmpeg merge peak
+  # memory is small (it streams, it does not load whole files). The 4 Gi limit
+  # also has to cover the in-memory tmpfs (tmpfs usage counts against the
+  # container memory limit), so it stays > the temp sizeLimit.
+  limits:
+    cpu: "1"
+    memory: 4Gi
+  requests:
+    cpu: 100m
+    memory: 200Mi
+probes:
+  # / returns the web UI (HTTP 200) once the app is up. startupProbe gives the
+  # app + its yt-dlp import plenty of time; liveness/readiness then poll it.
+  httpGet:
+    path: /
+    port: 8081
+env:
+- name: PUID
+  value: "1000"
+- name: PGID
+  value: "1000"
+- name: UMASK
+  value: "022"
+# Where one-off downloads land: a dump dir alongside ytdl-sub's own content.
+# ytdl-sub organizes scheduled shows under /media/YouTube; these grab-what-you-want
+# files go in /media/YouTube/random so they don't clutter the show folders. On the
+# shared media PVC.
+- name: DOWNLOAD_DIR
+  value: /media/YouTube/random
+# Audio-only one-offs kept in a subfolder of the random dump dir.
+- name: AUDIO_DOWNLOAD_DIR
+  value: /media/YouTube/random/audio
+# Partial downloads + merge temp live in an in-memory tmpfs (like ytdl-sub's
+# working dir), not on the media PVC. Finalized files still land on the PVC via
+# DOWNLOAD_DIR. A restart mid-download loses the in-progress partial (fine for
+# one-off grabs); the finished file is already on durable storage.
+- name: TEMP_DIR
+  value: /metube-tmp
+# Queue / history / subscriptions state kept OFF the media PVC so a corrupt
+# state file never sits next to your videos. Memory-backed emptyDir.
+- name: STATE_DIR
+  value: /metube-state
+# MeTube has no COOKIES_FILE env var (cookies normally come from the UI upload),
+# so feed the shared YouTube cookie through yt-dlp's cookiefile option, applied
+# to every download. The file is seeded into a writable emptyDir below; yt-dlp
+# rewrites the jar on exit, so it MUST be writable (never the read-only Secret).
+- name: YTDL_OPTIONS
+  value: '{"cookiefile": "/cookies/cookies.txt"}'
+# Don't spam the log with every HTTP request.
+- name: ENABLE_ACCESSLOG
+  value: "false"
+ingress:
+  enabled: true
+service:
+  enabled: true
+  ports:
+  - port: 8081
+    name: metube
+    targetPort: metube
+volumeMounts:
+- name: media
+  mountPath: /media
+- name: metube-state
+  mountPath: /metube-state
+# readOnlyRootFilesystem means these scratch paths need real writable volumes.
+# All three live on a single in-memory tmpfs (medium: Memory), mirroring how
+# tautulli sub-mounts scratch dirs off one emptyDir:
+#   /tmp        -> bgutil-pot server log
+#   /.cache     -> bgutil-pot cache
+#   /metube-tmp -> TEMP_DIR: partial downloads + merge temp
+# bgutil-pot is the yt-dlp PO-token provider the image auto-starts on loopback;
+# without it YouTube returns 403s in 2026, so these mounts are required, not optional.
+- name: tmp
+  mountPath: /tmp
+  subPath: tmp
+- name: tmp
+  mountPath: /.cache
+  subPath: cache
+- name: tmp
+  mountPath: /metube-tmp
+  subPath: metube-tmp
+# Seeded cookie jar (writable), read by yt-dlp via YTDL_OPTIONS.cookiefile.
+- name: cookies
+  mountPath: /cookies
+volumes:
+- name: media
+  persistentVolumeClaim:
+    claimName: media
+- name: metube-state
+  emptyDir: {}
+# Single in-memory tmpfs backing /tmp, /.cache and /metube-tmp (TEMP_DIR). One
+# volume with subPaths mirrors tautulli. sizeLimit caps tmpfs so a runaway
+# download can't exhaust node RAM. NOTE: tmpfs usage counts against the container
+# memory limit, so that limit (6 Gi) must stay > this sizeLimit (4 Gi) -- raise
+# both together for bigger files.
+- name: tmp
+  emptyDir:
+    medium: Memory
+    sizeLimit: 4Gi
+# cookie-src: the ytdl-cookies Secret (created out-of-band, not in git). The
+# seed-cookies init container copies it into the writable "cookies" emptyDir.
+# The init container inherits the pod's runAsUser 1000, so the seeded file is
+# owned by uid 1000 and yt-dlp can rewrite it on exit (mirrors ytdl-sub).
+- name: cookie-src
+  secret:
+    secretName: ytdl-cookies
+- name: cookies
+  emptyDir: {}
+networkpolicy:
+  ingress:
+    internal: true
+  egress:
+    internet: true
+initContainers:
+  enabled: true
+  containers:
+  - name: seed-cookies
+    image: docker.io/busybox:stable
+    command: ["sh", "-c", "cp /cookie-src/cookies.txt /cookies/cookies.txt && chmod 644 /cookies/cookies.txt"]
+    volumeMounts:
+    - {name: cookie-src, mountPath: /cookie-src/cookies.txt, subPath: cookies.txt, readOnly: true}
+    - {name: cookies, mountPath: /cookies}
+    resources:
+      limits:
+        cpu: "500m"
+        memory: 128Mi
+      requests:
+        cpu: 25m
+        memory: 16Mi
+containerSecurityContext:
+  enabled: true
+  readOnlyRootFilesystem: true
+  allowPrivilegeEscalation: false
+  capabilities:
+    drop:
+    - ALL
+  seccompProfile:
+    type: RuntimeDefault
+podSecurityContext:
+  fsGroup: 1000
+  runAsNonRoot: true
+  runAsUser: 1000
+  runAsGroup: 1000
+  fsGroupChangePolicy: OnRootMismatch
+podAntiAffinity: true
+imageUpdater:
+  enabled: true
