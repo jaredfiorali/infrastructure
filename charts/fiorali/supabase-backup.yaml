@@ -78,19 +78,20 @@ initContainers:
               continue
             fi
 
-            # Prefer POSTGRES_CONNECTION_STRING, favouring the conventional secret name
+            # Match the secret to this app by name prefix (e.g. <app>-postgres-credentials),
+            # falling back to the only other candidate if there is no name match
             url=$(jq -r --arg app "$app" '
-              [.items[] | select(.data.POSTGRES_CONNECTION_STRING != null)]
-              | (map(select(.metadata.name == "supabase-\($app)-database-credentials")) + .)
-              | .[0].data.POSTGRES_CONNECTION_STRING // empty
+              ($app | sub("-app$"; "")) as $base
+              | [.items[] | select(.data.POSTGRES_CONNECTION_STRING != null)] as $cands
+              | ((($cands | map(select(.metadata.name | startswith("\($base)-")))) + $cands) | .[0]).data.POSTGRES_CONNECTION_STRING // empty
               | @base64d' /work/secrets.json)
 
             # Fallback: build a URL from DB_* fields (credentials are URL-encoded)
             if [ -z "$url" ]; then
               url=$(jq -r --arg app "$app" '
-                [.items[] | select(.data.DB_HOST != null and .data.DB_PASSWORD != null)]
-                | (map(select(.metadata.name == "supabase-\($app)-database-credentials")) + .)
-                | .[0].data // empty
+                ($app | sub("-app$"; "")) as $base
+                | [.items[] | select(.data.DB_HOST != null and .data.DB_PASSWORD != null)] as $cands
+                | ((($cands | map(select(.metadata.name | startswith("\($base)-")))) + $cands) | .[0]).data // empty
                 | "postgresql://\(.DB_USERNAME | @base64d | @uri):\(.DB_PASSWORD | @base64d | @uri)@\(.DB_HOST | @base64d):\((.DB_PORT // null) | if . then @base64d else "5432" end)/\(.DB_NAME | @base64d)"' \
                 /work/secrets.json)
             fi
