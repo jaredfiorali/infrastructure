@@ -193,6 +193,9 @@ configMap:
                 - labels:
                     app: [grafana-oss]
                   codes: [401] # => Secret not assigned
+                - fqns:
+                    - downloader/ytdl-cookies
+                  codes: [400] # => Referenced by seed-cookies init container; transient cronjob pods
             services:
               instances:
                 - labels:
@@ -212,12 +215,12 @@ configMap:
                     app.kubernetes.io/instance: [grafana-operator]
                   codes: [303] # Unable to locate resource reference
                 - labels:
-                    app: [git-sync, kometa]
+                    app: [git-sync, kometa, ytdl-sub]
                   codes: [400] # Unable to locate resource reference
             configmaps:
               instances:
                 - labels:
-                    app: [git-sync, kometa]
+                    app: [git-sync, kometa, ytdl-sub]
                   codes: [400] # Unable to locate resource reference
             persistentvolumeclaims:
               instances:
@@ -229,7 +232,7 @@ configMap:
                 # - fqns: [rx:^downloader]
                 #   codes: [1207, 1206]
                 - labels:
-                    app: [git-sync, kometa, popeye, supabase-backup]
+                    app: [git-sync, kometa, popeye, supabase-backup, ytdl-sub]
                   codes: [1200] # => No pods match network policy
                 - labels:
                     app: [home-assistant, influxdb, linkding, scrypted, sillytavern, unifi-poller, tdarr, postgres, gatus]

@@ -5,6 +5,8 @@ image:
   tag: latest@sha256:e921f41a64d43d0510f1f9734659d8c00310d174cef3795639c44b2aecd73862
 deployment:
   enabled: false
+podDisruptionBudget:
+  enabled: false
 cronjob:
   enabled: true
   schedule: "0 11,18 * * *"
