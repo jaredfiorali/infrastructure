@@ -95,7 +95,103 @@ ingress:
           pathType: Prefix
 ```
 
-### 6. Bump Chart Version
+### 6. Add the ArgoCD Application (required)
+
+The override file alone does not deploy — each service also needs an ArgoCD Application that points at it. Create `~/Documents/infrastructure/applications/<service>.yaml` mirroring an existing one (e.g. `ytdl-sub.yaml`):
+
+```yaml
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: <service>
+  namespace: argocd
+spec:
+  destination:
+    namespace: <namespace>
+    server: https://kubernetes.default.svc
+  project: default
+  source:
+    chart: fiorali
+    helm:
+      valueFiles:
+      - values.yaml
+      - <service>.yaml
+    repoURL: ghcr.io/jaredfiorali/helm-charts
+    targetRevision: '<chart-version>'   # match charts/fiorali/Chart.yaml
+  syncPolicy:
+    automated:
+      enabled: true
+      prune: true
+      selfHeal: true
+    syncOptions:
+    - CreateNamespace=true
+    - ServerSideApply=true
+```
+
+### 7. Add Monitoring (Gatus → Kromgo → git-sync → README)
+
+For any service with a web UI, add live Uptime + Latency badges. The pipeline is:
+
+**Gatus** (health check) → **Kromgo** (turn Gatus results into metrics) → **git-sync** (fetch metrics, publish JSON + SVG to the `gh-pages` branch) → **README** (render the badges).
+
+The **Gatus key** is the single anchor. Derive it first, then use it verbatim downstream.
+
+`<group-with-hyphens>_<name>` — the endpoint's `group` (spaces → hyphens) + `_` + the endpoint `name`.
+Example: `name: metube`, `group: media management` → key `media-management_metube`.
+
+1. **Gatus** — `charts/fiorali/gatus-configmap.yaml`, add an entry under `endpoints:` next to siblings in the same group:
+```yaml
+- name: <service>
+  url: http://<service>.fiora.li/<health-path>
+  group: <group>
+  conditions: ["[STATUS] == 200"]
+```
+- Match the service's real health semantics. Some are not `200`: transmission returns `409`, sillytavern `401`. Keep `== 200` plus `[RESPONSE_TIME] < 1000` only for genuinely slow endpoints.
+- The `url`, `group`, and `name` together fix the Gatus key for the rest of the pipeline.
+
+2. **Kromgo** — `charts/fiorali/kromgo-configmap.yaml`, add two metrics keyed on the Gatus key (this repo uses `[24h]` windows, not 30d):
+```yaml
+- name: <service>_uptime
+  query: round(sum(increase(gatus_results_total{key="<key>", success="true"}[24h])) / sum(increase(gatus_results_total{key="<key>"}[24h])) * 100, 1)
+  suffix: "%"
+  colors: [{color: "green", min: 99, max: 100}, {color: "orange", min: 95, max: 98.99}, {color: "red", min: 0, max: 94.99}]
+- name: <gatus_key>
+  query: round(avg_over_time(gatus_results_duration_seconds{key="<key>"}[24h]) * 1000, 1)
+  suffix: "ms"
+  colors: [{color: "green", min: 0, max: 150}, {color: "orange", min: 151, max: 400}, {color: "red", min: 401, max: 999999}]
+```
+- The response-time metric **name must equal the Gatus key** — the README badge and SVG filename derive from it.
+- Fast endpoints (static UI, e.g. plex, tautulli, tdarr): the 0–150ms thresholds above. Slower API endpoints (radarr, sonarr, prowlarr): use 0–500 / 501–999 / 1000+.
+
+3. **git-sync** — `charts/fiorali/git-sync.yaml`, add both metric names to the `KROMGO_QUERIES` env (comma-separated), next to siblings:
+- `<service>_uptime` → `<service>_uptime.json` (Up badge)
+- `<gatus_key>` → `<gatus_key>.json` (Latency badge) **and** `badges/<gatus_key>-chart.svg` (the 24h chart the badge links to)
+
+4. **README.md** — add a row to the service's category table (Media Management, Kubernetes Core, Monitoring, Home Security, Other, External) and two badges:
+```
+![Up](https://img.shields.io/endpoint?url=https://jaredfiorali.github.io/infrastructure/<service>_uptime.json&style=flat-square&label=Up&nbsp;24h)&nbsp;[![Latency&nbsp;24h](https://img.shields.io/endpoint?url=https://jaredfiorali.github.io/infrastructure/<gatus_key>.json&style=flat-square&label=Latency&nbsp;24h)](https://jaredfiorali.github.io/infrastructure/badges/<gatus_key>-chart.svg)
+```
+- The Metrics column is width-padded to align the table. Measure a neighbor **data** row and rebuild the row programmatically (do not hand-space):
+```sh
+# Column widths of a reference data row in the same table (line number varies):
+awk 'NR==<row>{n=split($0,a,"|"); for(i=1;i<=n;i++) print i, length(a[i])}' README.md
+```
+```python
+lines = open("README.md", encoding="utf-8").read().splitlines()
+ref = next(l for l in lines if "[<neighbor>]" in l)   # any data row in the same table
+c = ref.split("|")
+badge = "<the badge string above>"
+print("|" + f"[<service>](https://github.com/...)".ljust(len(c[1])) + "|" +
+      c[2].ljust(len(c[2])) + "|" + badge.ljust(len(c[3])) + "|" +
+      " Purpose text".ljust(len(c[4])) + "|")
+```
+- Reusing the neighbor's criticality column (`c[2]`) verbatim preserves the `●○` glyphs. Pick a data row, not the header (the header's criticality column is narrower).
+- If the service has a web portal, also add it (alphabetically) to the Handy Links list: `- [name](http://<service>.fiora.li)`.
+- Badge host `https://jaredfiorali.github.io/infrastructure/` is the GitHub Pages site for the `gh-pages` branch. Change it only if the repo/host moves.
+
+**Timing:** badges stay "unknown" until deploy + the git-sync cron (~23:05 UTC daily) runs. Gatus must come up first so the Gatus key exists; until it does, Kromgo's query and git-sync's fetch return empty for that service.
+
+### 8. Bump Chart Version
 
 Edit `~/Documents/infrastructure/charts/fiorali/Chart.yaml` and increment the version:
 
@@ -103,20 +199,23 @@ Edit `~/Documents/infrastructure/charts/fiorali/Chart.yaml` and increment the ve
 version: 0.2.171  # increment from current
 ```
 
-### 7. Commit and Push
+### 9. Commit and Push
 
 ```bash
 cd ~/Documents/infrastructure
-git add charts/fiorali/new-service.yaml charts/fiorali/Chart.yaml
-git commit -m "Add new-service to fleet"
+git add charts/fiorali/<service>.yaml applications/<service>.yaml \
+  charts/fiorali/Chart.yaml \
+  charts/fiorali/gatus-configmap.yaml charts/fiorali/kromgo-configmap.yaml \
+  charts/fiorali/git-sync.yaml README.md
+git commit -m "Add <service> to fleet"
 git push origin main
 ```
 
-### 8. Monitor Deployment
+### 10. Monitor Deployment
 
 - GitHub Actions will trigger `helm package` and publish to GitHub Pages
 - ArgoCD will sync the new chart version
-- Check ArgoCD dashboard or use `kubectl get application fiorali -n argocd`
+- Check ArgoCD dashboard or use `kubectl get application <service> -n argocd`
 - Monitor logs with `kubectl logs <pod-name> -n <namespace>` or Grafana
 
 ## Troubleshooting
