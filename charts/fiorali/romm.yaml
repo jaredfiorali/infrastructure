@@ -86,8 +86,6 @@ env:
         key: DB_PORT
   - name: DB_POOL_RECYCLE_SECONDS
     value: '180'
-  - name: DISABLE_USERPASS_LOGIN
-    value: 'true'
   - name: REDIS_HOST
     value: romm-redis
   - name: REDIS_PORT
