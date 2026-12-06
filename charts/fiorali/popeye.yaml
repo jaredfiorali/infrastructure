@@ -191,8 +191,8 @@ configMap:
                     app.kubernetes.io/managed-by: [grafana-operator]
                   codes: [400] # => Secret not assigned
                 - labels:
-                    app: [grafana-oss]
-                  codes: [401] # => Secret not assigned
+                    app: [grafana-oss, home-assistant]
+                  codes: [401] # => Secret via ExternalSecret; only consumed by PostSync reload hook (not running between syncs)
                 - fqns:
                     - downloader/ytdl-cookies
                   codes: [400] # => Referenced by seed-cookies init container; transient cronjob pods
@@ -215,7 +215,7 @@ configMap:
                     app.kubernetes.io/instance: [grafana-operator]
                   codes: [303] # Unable to locate resource reference
                 - labels:
-                    app: [git-sync, kometa, ytdl-sub]
+                    app: [git-sync, kometa, ytdl-sub, home-assistant]
                   codes: [400] # Unable to locate resource reference
             configmaps:
               instances:
@@ -250,7 +250,7 @@ configMap:
                     app: [dawarich-app, plex, transmission, gluetun, ping] # Exclude codes for any pods with specified labels
                   codes: [306] # => Container could be running as root user. Check SecurityContext/Image
                 - labels:
-                    app: [popeye, git-sync, kometa, supabase-backup] # Exclude codes for any pods with specified labels
+                    app: [popeye, git-sync, kometa, supabase-backup, ytdl-sub] # Exclude codes for any pods with specified labels
                   codes: [203, 206, 207] # => Pod is waiting, Pod missing Pdb, Pod is unhappy
                 - labels:
                     app: [radarr, sonarr, prowlarr, transmission] # Exclude codes for any pods with specified labels
