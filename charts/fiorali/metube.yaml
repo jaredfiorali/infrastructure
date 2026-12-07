@@ -36,7 +36,7 @@ probes:
   # app + its yt-dlp import plenty of time; liveness/readiness then poll it.
   httpGet:
     path: /
-    port: 8081
+    port: metube
 env:
 - name: PUID
   value: "1000"
