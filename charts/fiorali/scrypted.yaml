@@ -4,7 +4,7 @@ deployment:
   enabled: true
 image:
   repository: docker.io/koush/scrypted
-  tag: lite@sha256:6e4ee79727c35eea14d6326b994fbb5b3e1137426449d2d8a9b4fed4d1f51bba
+  tag: lite@sha256:3e9cf9a57a842b12a6b69e14e04a92ab20442aa584b116d0f09abf03c679aeec
 containerPorts:
   - containerPort: 11080
     name: scrypted
