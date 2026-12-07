@@ -17,7 +17,7 @@ spec:
       - values.yaml
       - ytdl-sub.yaml
     repoURL: ghcr.io/jaredfiorali/helm-charts
-    targetRevision: '0.3.226'
+    targetRevision: '0.3.227'
   syncPolicy:
     automated:
       enabled: true
