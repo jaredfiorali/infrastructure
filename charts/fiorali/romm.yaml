@@ -4,7 +4,7 @@ deployment:
   enabled: true
 image:
   repository: docker.io/rommapp/romm
-  tag: latest@sha256:ae5c6e34f25e7ca7cfdd2aaf0d294572acde6940425f659a23b253a7e6363fe0
+  tag: latest@sha256:9cf791699654b73f94de5bb4d2433561023f2038738e9b484fe531a54980264b
 containerPorts:
   - containerPort: 8080
     name: romm
