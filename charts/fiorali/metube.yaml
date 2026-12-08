@@ -16,7 +16,7 @@ deployment:
 replicaCount: 1
 image:
   repository: ghcr.io/alexta69/metube
-  tag: latest@sha256:756070f04cc193c310c540fc7e72e9e3e822bbdc844772f0c3134b300f365740
+  tag: latest@sha256:7d9fb5ca18753f59b9f1f932f1a4316b102193ae3dadf35e2bcb7b06467a1182
 containerPorts:
 - containerPort: 8081
   name: metube
