@@ -35,7 +35,7 @@ ingress:
   portName: postgrest
 env:
 - name: PGDATA
-  value: /var/lib/postgresql/data/pgdata
+  value: /var/lib/postgresql/pgdata
 - name: POSTGRES_PASSWORD
   valueFrom:
     secretKeyRef:
