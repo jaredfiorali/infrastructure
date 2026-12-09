@@ -83,6 +83,18 @@ grafana:
         - targetPath: "secureJsonData.httpHeaderValue1"
           secretName: grafana-oss
           secretKey: GRAFANA_DATASOURCE_INFLUXDB_PERSONAL
+    - resourceName: postgres-reflection
+      uid: reflection01
+      name: Reflection
+      type: postgres
+      access: proxy
+      url: "postgres://reflection_reader:${GRAFANA_DATASOURCE_POSTGRES_REFLECTION_PASSWORD}@postgres.postgres:5432/reflection?sslmode=disable"
+      jsonData:
+        timeInterval: "1s"
+      valuesFrom:
+        - targetPath: "url"
+          secretName: grafana-oss
+          secretKey: GRAFANA_DATASOURCE_POSTGRES_REFLECTION_PASSWORD
 externalSecrets:
 - name: grafana-oss
   data:
@@ -98,6 +110,9 @@ externalSecrets:
   - secretKey: GRAFANA_DATASOURCE_INFLUXDB_HOME_ASSISTANT
     remoteRef:
       key: /homelab/grafana-oss/GRAFANA_DATASOURCE_INFLUXDB_HOME_ASSISTANT
+  - secretKey: GRAFANA_DATASOURCE_POSTGRES_REFLECTION_PASSWORD
+    remoteRef:
+      key: /homelab/grafana-oss/GRAFANA_DATASOURCE_POSTGRES_REFLECTION_PASSWORD
   - secretKey: GRAFANA_GIT_SYNC_TOKEN
     remoteRef:
       key: /homelab/grafana-oss/GRAFANA_GIT_SYNC_TOKEN
