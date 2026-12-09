@@ -17,7 +17,7 @@ spec:
       - values.yaml
       - metube.yaml
     repoURL: ghcr.io/jaredfiorali/helm-charts
-    targetRevision: '0.3.231'
+    targetRevision: '0.3.232'
   syncPolicy:
     automated:
       enabled: true
