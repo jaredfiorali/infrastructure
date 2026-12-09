@@ -17,7 +17,7 @@ spec:
       - values.yaml
       - dawarich-redis.yaml
     repoURL: ghcr.io/jaredfiorali/helm-charts
-    targetRevision: '0.3.232'
+    targetRevision: '0.3.233'
   syncPolicy:
     automated:
       enabled: true
