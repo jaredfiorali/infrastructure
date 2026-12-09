@@ -91,6 +91,7 @@ grafana:
       url: "postgres://reflection_reader:${GRAFANA_DATASOURCE_POSTGRES_REFLECTION_PASSWORD}@postgres.postgres:5432/reflection?sslmode=disable"
       jsonData:
         timeInterval: "1s"
+        database: reflection
       valuesFrom:
         - targetPath: "url"
           secretName: grafana-oss
