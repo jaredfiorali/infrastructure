@@ -26,6 +26,9 @@ spec:
     type: {{ .type }}
     access: {{ .access }}
     url: {{ .url }}
+    {{- if .user }}
+    user: {{ .user }}
+    {{- end }}
     {{- if .isDefault }}
     isDefault: {{ .isDefault }}
     {{- end }}
