@@ -88,12 +88,18 @@ grafana:
       name: Reflection
       type: postgres
       access: proxy
-      url: "postgres://reflection_reader:${GRAFANA_DATASOURCE_POSTGRES_REFLECTION_PASSWORD}@postgres.postgres:5432/reflection?sslmode=disable"
+      # The Postgres plugin parses `url` as a bare host:port (NOT a postgres:// URL);
+      # it reads user/password/database/sslmode from the fields below instead.
+      url: "postgres.postgres:5432"
+      user: reflection_reader
       jsonData:
         timeInterval: "1s"
         database: reflection
+        sslmode: disable
+      secureJsonData:
+        password: "${GRAFANA_DATASOURCE_POSTGRES_REFLECTION_PASSWORD}"
       valuesFrom:
-        - targetPath: "url"
+        - targetPath: "secureJsonData.password"
           secretName: grafana-oss
           secretKey: GRAFANA_DATASOURCE_POSTGRES_REFLECTION_PASSWORD
 externalSecrets:
