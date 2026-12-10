@@ -1,0 +1,718 @@
+{
+  "apiVersion": "dashboard.grafana.app/v1beta1",
+  "kind": "Dashboard",
+  "metadata": {
+    "name": "healthmood01"
+  },
+  "spec": {
+    "annotations": {
+      "list": [
+        {
+          "builtIn": 1,
+          "datasource": {
+            "type": "grafana",
+            "uid": "-- Grafana --"
+          },
+          "enable": true,
+          "hide": true,
+          "iconColor": "rgba(0, 211, 255, 1)",
+          "name": "Annotations & Alerts",
+          "type": "dashboard"
+        }
+      ]
+    },
+    "editable": true,
+    "fiscalYearStartMonth": 0,
+    "graphTooltip": 0,
+    "links": [],
+    "panels": [
+      {
+        "gridPos": {
+          "h": 2,
+          "w": 24,
+          "x": 0,
+          "y": 0
+        },
+        "id": 1,
+        "options": {
+          "mode": "markdown",
+          "content": "### \ud83d\udcc8 Trends \u2014 daily values over time"
+        },
+        "pluginVersion": "12.3.1",
+        "title": "",
+        "type": "text"
+      },
+      {
+        "datasource": {
+          "type": "postgres",
+          "uid": "reflection01"
+        },
+        "fieldConfig": {
+          "defaults": {
+            "custom": {
+              "drawStyle": "line",
+              "fillOpacity": 12,
+              "pointOpacity": 10,
+              "showPoints": "auto",
+              "thresholdsSize": 0
+            },
+            "unit": "x"
+          },
+          "overrides": []
+        },
+        "gridPos": {
+          "h": 8,
+          "w": 12,
+          "x": 0,
+          "y": 2
+        },
+        "id": 2,
+        "options": {
+          "axis": {
+            "putInside": false,
+            "show": true
+          },
+          "tooltip": {
+            "mode": "multi",
+            "sort": "none"
+          },
+          "legend": {
+            "displayMode": "table",
+            "placement": "bottom",
+            "showLegend": true
+          }
+        },
+        "pluginVersion": "12.3.1",
+        "targets": [
+          {
+            "datasource": {
+              "type": "postgres",
+              "uid": "reflection01"
+            },
+            "rawQuery": true,
+            "refId": "A",
+            "resultFormat": "table",
+            "query": "SELECT day AS time, mood AS value, person AS metric\nFROM reflection\nWHERE mood IS NOT NULL AND day BETWEEN $__timeFrom AND $__timeTo\nORDER BY day"
+          }
+        ],
+        "title": "\ud83c\udfaf Mood (0-3)",
+        "type": "timeseries"
+      },
+      {
+        "datasource": {
+          "type": "postgres",
+          "uid": "reflection01"
+        },
+        "fieldConfig": {
+          "defaults": {
+            "custom": {
+              "drawStyle": "line",
+              "fillOpacity": 12,
+              "pointOpacity": 10,
+              "showPoints": "auto",
+              "thresholdsSize": 0
+            },
+            "unit": "short"
+          },
+          "overrides": []
+        },
+        "gridPos": {
+          "h": 8,
+          "w": 12,
+          "x": 12,
+          "y": 2
+        },
+        "id": 3,
+        "options": {
+          "axis": {
+            "putInside": false,
+            "show": true
+          },
+          "tooltip": {
+            "mode": "multi",
+            "sort": "none"
+          },
+          "legend": {
+            "displayMode": "table",
+            "placement": "bottom",
+            "showLegend": true
+          }
+        },
+        "pluginVersion": "12.3.1",
+        "targets": [
+          {
+            "datasource": {
+              "type": "postgres",
+              "uid": "reflection01"
+            },
+            "rawQuery": true,
+            "refId": "A",
+            "resultFormat": "table",
+            "query": "SELECT day AS time, steps AS value, person AS metric\nFROM reflection\nWHERE steps IS NOT NULL AND day BETWEEN $__timeFrom AND $__timeTo\nORDER BY day"
+          }
+        ],
+        "title": "\ud83d\udc63 Steps",
+        "type": "timeseries"
+      },
+      {
+        "datasource": {
+          "type": "postgres",
+          "uid": "reflection01"
+        },
+        "fieldConfig": {
+          "defaults": {
+            "custom": {
+              "drawStyle": "line",
+              "fillOpacity": 12,
+              "pointOpacity": 10,
+              "showPoints": "auto",
+              "thresholdsSize": 0
+            },
+            "unit": "min"
+          },
+          "overrides": []
+        },
+        "gridPos": {
+          "h": 8,
+          "w": 12,
+          "x": 0,
+          "y": 10
+        },
+        "id": 4,
+        "options": {
+          "axis": {
+            "putInside": false,
+            "show": true
+          },
+          "tooltip": {
+            "mode": "multi",
+            "sort": "none"
+          },
+          "legend": {
+            "displayMode": "table",
+            "placement": "bottom",
+            "showLegend": true
+          }
+        },
+        "pluginVersion": "12.3.1",
+        "targets": [
+          {
+            "datasource": {
+              "type": "postgres",
+              "uid": "reflection01"
+            },
+            "rawQuery": true,
+            "refId": "A",
+            "resultFormat": "table",
+            "query": "SELECT day AS time, sleep_total_min AS value, person AS metric\nFROM reflection\nWHERE sleep_total_min IS NOT NULL AND day BETWEEN $__timeFrom AND $__timeTo\nORDER BY day"
+          }
+        ],
+        "title": "\ud83d\ude34 Total sleep (min)",
+        "type": "timeseries"
+      },
+      {
+        "datasource": {
+          "type": "postgres",
+          "uid": "reflection01"
+        },
+        "fieldConfig": {
+          "defaults": {
+            "custom": {
+              "drawStyle": "line",
+              "fillOpacity": 12,
+              "pointOpacity": 10,
+              "showPoints": "auto",
+              "thresholdsSize": 0
+            },
+            "unit": "bpm"
+          },
+          "overrides": []
+        },
+        "gridPos": {
+          "h": 8,
+          "w": 12,
+          "x": 12,
+          "y": 10
+        },
+        "id": 5,
+        "options": {
+          "axis": {
+            "putInside": false,
+            "show": true
+          },
+          "tooltip": {
+            "mode": "multi",
+            "sort": "none"
+          },
+          "legend": {
+            "displayMode": "table",
+            "placement": "bottom",
+            "showLegend": true
+          }
+        },
+        "pluginVersion": "12.3.1",
+        "targets": [
+          {
+            "datasource": {
+              "type": "postgres",
+              "uid": "reflection01"
+            },
+            "rawQuery": true,
+            "refId": "A",
+            "resultFormat": "table",
+            "query": "SELECT day AS time, resting_hr AS value, person AS metric\nFROM reflection\nWHERE resting_hr IS NOT NULL AND day BETWEEN $__timeFrom AND $__timeTo\nORDER BY day"
+          }
+        ],
+        "title": "\u2764\ufe0f Resting HR (bpm)",
+        "type": "timeseries"
+      },
+      {
+        "datasource": {
+          "type": "postgres",
+          "uid": "reflection01"
+        },
+        "fieldConfig": {
+          "defaults": {
+            "custom": {
+              "drawStyle": "line",
+              "fillOpacity": 12,
+              "pointOpacity": 10,
+              "showPoints": "auto",
+              "thresholdsSize": 0
+            },
+            "unit": "x"
+          },
+          "overrides": []
+        },
+        "gridPos": {
+          "h": 8,
+          "w": 12,
+          "x": 0,
+          "y": 18
+        },
+        "id": 6,
+        "options": {
+          "axis": {
+            "putInside": false,
+            "show": true
+          },
+          "tooltip": {
+            "mode": "multi",
+            "sort": "none"
+          },
+          "legend": {
+            "displayMode": "table",
+            "placement": "bottom",
+            "showLegend": true
+          }
+        },
+        "pluginVersion": "12.3.1",
+        "targets": [
+          {
+            "datasource": {
+              "type": "postgres",
+              "uid": "reflection01"
+            },
+            "rawQuery": true,
+            "refId": "A",
+            "resultFormat": "table",
+            "query": "SELECT day AS time, historic_hrv AS value, person AS metric\nFROM reflection\nWHERE historic_hrv IS NOT NULL AND day BETWEEN $__timeFrom AND $__timeTo\nORDER BY day"
+          }
+        ],
+        "title": "\ud83e\udec0 HRV (historic SDNN)",
+        "type": "timeseries"
+      },
+      {
+        "gridPos": {
+          "h": 2,
+          "w": 24,
+          "x": 0,
+          "y": 26
+        },
+        "id": 7,
+        "options": {
+          "mode": "markdown",
+          "content": "### \ud83d\udcca Correlations \u2014 avg mood by band / tertile (split by person)"
+        },
+        "pluginVersion": "12.3.1",
+        "title": "",
+        "type": "text"
+      },
+      {
+        "datasource": {
+          "type": "postgres",
+          "uid": "reflection01"
+        },
+        "fieldConfig": {
+          "defaults": {
+            "custom": {
+              "fillOpacity": 80,
+              "variant": "wide"
+            },
+            "unit": "number"
+          },
+          "overrides": []
+        },
+        "gridPos": {
+          "h": 8,
+          "w": 12,
+          "x": 0,
+          "y": 28
+        },
+        "id": 8,
+        "options": {
+          "bars": true,
+          "barRadius": 0,
+          "groupWidth": 0.5,
+          "showValue": "auto",
+          "stacking": "none",
+          "legend": {
+            "displayMode": "list",
+            "placement": "bottom",
+            "showLegend": true
+          },
+          "tooltip": {
+            "mode": "single"
+          }
+        },
+        "pluginVersion": "12.3.1",
+        "targets": [
+          {
+            "datasource": {
+              "type": "postgres",
+              "uid": "reflection01"
+            },
+            "rawQuery": true,
+            "refId": "A",
+            "resultFormat": "table",
+            "query": "SELECT steps_band,\n  round(avg(mood) FILTER (WHERE person='Jared'::text)::numeric,2) AS jared,\n  round(avg(mood) FILTER (WHERE person='Jacqueline'::text)::numeric,2) AS jacqueline\nFROM (SELECT mood, person,\n  CASE WHEN steps<5000 THEN '<5k' WHEN steps<10000 THEN '5-10k'\n       WHEN steps<15000 THEN '10-15k' WHEN steps<20000 THEN '15-20k' ELSE '20k+' END AS steps_band\n  FROM reflection WHERE person IN ('Jared','Jacqueline') AND steps IS NOT NULL) s\nGROUP BY steps_band\nORDER BY CASE steps_band WHEN '<5k' THEN 0 WHEN '5-10k' THEN 1 WHEN '10-15k' THEN 2 WHEN '15-20k' THEN 3 WHEN '20k+' THEN 4 END"
+          },
+          {
+            "datasource": {
+              "type": "postgres",
+              "uid": "reflection01"
+            },
+            "rawQuery": true,
+            "refId": "B",
+            "resultFormat": "table",
+            "query": "SELECT steps_band,\n  round(avg(mood) FILTER (WHERE person='Jared'::text)::numeric,2) AS jared,\n  round(avg(mood) FILTER (WHERE person='Jacqueline'::text)::numeric,2) AS jacqueline\nFROM (SELECT mood, person,\n  CASE WHEN steps<5000 THEN '<5k' WHEN steps<10000 THEN '5-10k'\n       WHEN steps<15000 THEN '10-15k' WHEN steps<20000 THEN '15-20k' ELSE '20k+' END AS steps_band\n  FROM reflection WHERE person IN ('Jared','Jacqueline') AND steps IS NOT NULL) s\nGROUP BY steps_band\nORDER BY CASE steps_band WHEN '<5k' THEN 0 WHEN '5-10k' THEN 1 WHEN '10-15k' THEN 2 WHEN '15-20k' THEN 3 WHEN '20k+' THEN 4 END"
+          }
+        ],
+        "title": "\ud83d\udc63 Steps \u00d7 mood",
+        "type": "bar"
+      },
+      {
+        "datasource": {
+          "type": "postgres",
+          "uid": "reflection01"
+        },
+        "fieldConfig": {
+          "defaults": {
+            "custom": {
+              "fillOpacity": 80,
+              "variant": "wide"
+            },
+            "unit": "number"
+          },
+          "overrides": []
+        },
+        "gridPos": {
+          "h": 8,
+          "w": 12,
+          "x": 12,
+          "y": 28
+        },
+        "id": 9,
+        "options": {
+          "bars": true,
+          "barRadius": 0,
+          "groupWidth": 0.5,
+          "showValue": "auto",
+          "stacking": "none",
+          "legend": {
+            "displayMode": "list",
+            "placement": "bottom",
+            "showLegend": true
+          },
+          "tooltip": {
+            "mode": "single"
+          }
+        },
+        "pluginVersion": "12.3.1",
+        "targets": [
+          {
+            "datasource": {
+              "type": "postgres",
+              "uid": "reflection01"
+            },
+            "rawQuery": true,
+            "refId": "A",
+            "resultFormat": "table",
+            "query": "SELECT sleep_band,\n  round(avg(mood) FILTER (WHERE person='Jared'::text)::numeric,2) AS jared,\n  round(avg(mood) FILTER (WHERE person='Jacqueline'::text)::numeric,2) AS jacqueline\nFROM (SELECT mood, person,\n  CASE WHEN sleep_total_min<360 THEN '<6h' WHEN sleep_total_min<450 THEN '6-7.5h'\n       WHEN sleep_total_min<540 THEN '7.5-9h' WHEN sleep_total_min<630 THEN '9-10.5h' ELSE '10.5h+' END AS sleep_band\n  FROM reflection WHERE person IN ('Jared','Jacqueline') AND sleep_total_min IS NOT NULL) s\nGROUP BY sleep_band\nORDER BY CASE sleep_band WHEN '<6h' THEN 0 WHEN '6-7.5h' THEN 1 WHEN '7.5-9h' THEN 2 WHEN '9-10.5h' THEN 3 WHEN '10.5h+' THEN 4 END"
+          },
+          {
+            "datasource": {
+              "type": "postgres",
+              "uid": "reflection01"
+            },
+            "rawQuery": true,
+            "refId": "B",
+            "resultFormat": "table",
+            "query": "SELECT sleep_band,\n  round(avg(mood) FILTER (WHERE person='Jared'::text)::numeric,2) AS jared,\n  round(avg(mood) FILTER (WHERE person='Jacqueline'::text)::numeric,2) AS jacqueline\nFROM (SELECT mood, person,\n  CASE WHEN sleep_total_min<360 THEN '<6h' WHEN sleep_total_min<450 THEN '6-7.5h'\n       WHEN sleep_total_min<540 THEN '7.5-9h' WHEN sleep_total_min<630 THEN '9-10.5h' ELSE '10.5h+' END AS sleep_band\n  FROM reflection WHERE person IN ('Jared','Jacqueline') AND sleep_total_min IS NOT NULL) s\nGROUP BY sleep_band\nORDER BY CASE sleep_band WHEN '<6h' THEN 0 WHEN '6-7.5h' THEN 1 WHEN '7.5-9h' THEN 2 WHEN '9-10.5h' THEN 3 WHEN '10.5h+' THEN 4 END"
+          }
+        ],
+        "title": "\ud83d\ude34 Sleep \u00d7 mood",
+        "type": "bar"
+      },
+      {
+        "datasource": {
+          "type": "postgres",
+          "uid": "reflection01"
+        },
+        "fieldConfig": {
+          "defaults": {
+            "custom": {
+              "fillOpacity": 80,
+              "variant": "wide"
+            },
+            "unit": "number"
+          },
+          "overrides": []
+        },
+        "gridPos": {
+          "h": 8,
+          "w": 12,
+          "x": 0,
+          "y": 36
+        },
+        "id": 10,
+        "options": {
+          "bars": true,
+          "barRadius": 0,
+          "groupWidth": 0.5,
+          "showValue": "auto",
+          "stacking": "none",
+          "legend": {
+            "displayMode": "list",
+            "placement": "bottom",
+            "showLegend": true
+          },
+          "tooltip": {
+            "mode": "single"
+          }
+        },
+        "pluginVersion": "12.3.1",
+        "targets": [
+          {
+            "datasource": {
+              "type": "postgres",
+              "uid": "reflection01"
+            },
+            "rawQuery": true,
+            "refId": "A",
+            "resultFormat": "table",
+            "query": "SELECT hrv_band,\n  round(avg(jared)::numeric,2) AS jared, round(avg(jacqueline)::numeric,2) AS jacqueline\nFROM (SELECT hrv_band, person,\n  CASE WHEN person='Jared' THEN avg_mood END AS jared,\n  CASE WHEN person='Jacqueline' THEN avg_mood END AS jacqueline\n  FROM v_mood_by_hrv) s GROUP BY hrv_band\nORDER BY CASE hrv_band WHEN 'low' THEN 0 WHEN 'mid' THEN 1 WHEN 'high' THEN 2 END"
+          },
+          {
+            "datasource": {
+              "type": "postgres",
+              "uid": "reflection01"
+            },
+            "rawQuery": true,
+            "refId": "B",
+            "resultFormat": "table",
+            "query": "SELECT hrv_band,\n  round(avg(jared)::numeric,2) AS jared, round(avg(jacqueline)::numeric,2) AS jacqueline\nFROM (SELECT hrv_band, person,\n  CASE WHEN person='Jared' THEN avg_mood END AS jared,\n  CASE WHEN person='Jacqueline' THEN avg_mood END AS jacqueline\n  FROM v_mood_by_hrv) s GROUP BY hrv_band\nORDER BY CASE hrv_band WHEN 'low' THEN 0 WHEN 'mid' THEN 1 WHEN 'high' THEN 2 END"
+          }
+        ],
+        "title": "\ud83e\udec0 HRV (SDNN) \u00d7 mood",
+        "type": "bar"
+      },
+      {
+        "datasource": {
+          "type": "postgres",
+          "uid": "reflection01"
+        },
+        "fieldConfig": {
+          "defaults": {
+            "custom": {
+              "fillOpacity": 80,
+              "variant": "wide"
+            },
+            "unit": "number"
+          },
+          "overrides": []
+        },
+        "gridPos": {
+          "h": 8,
+          "w": 12,
+          "x": 12,
+          "y": 36
+        },
+        "id": 11,
+        "options": {
+          "bars": true,
+          "barRadius": 0,
+          "groupWidth": 0.5,
+          "showValue": "auto",
+          "stacking": "none",
+          "legend": {
+            "displayMode": "list",
+            "placement": "bottom",
+            "showLegend": true
+          },
+          "tooltip": {
+            "mode": "single"
+          }
+        },
+        "pluginVersion": "12.3.1",
+        "targets": [
+          {
+            "datasource": {
+              "type": "postgres",
+              "uid": "reflection01"
+            },
+            "rawQuery": true,
+            "refId": "A",
+            "resultFormat": "table",
+            "query": "SELECT resthr_band,\n  round(avg(jared)::numeric,2) AS jared, round(avg(jacqueline)::numeric,2) AS jacqueline\nFROM (SELECT resthr_band, person,\n  CASE WHEN person='Jared' THEN avg_mood END AS jared,\n  CASE WHEN person='Jacqueline' THEN avg_mood END AS jacqueline\n  FROM v_mood_by_resthr) s GROUP BY resthr_band\nORDER BY CASE resthr_band WHEN 'low' THEN 0 WHEN 'mid' THEN 1 WHEN 'high' THEN 2 END"
+          },
+          {
+            "datasource": {
+              "type": "postgres",
+              "uid": "reflection01"
+            },
+            "rawQuery": true,
+            "refId": "B",
+            "resultFormat": "table",
+            "query": "SELECT resthr_band,\n  round(avg(jared)::numeric,2) AS jared, round(avg(jacqueline)::numeric,2) AS jacqueline\nFROM (SELECT resthr_band, person,\n  CASE WHEN person='Jared' THEN avg_mood END AS jared,\n  CASE WHEN person='Jacqueline' THEN avg_mood END AS jacqueline\n  FROM v_mood_by_resthr) s GROUP BY resthr_band\nORDER BY CASE resthr_band WHEN 'low' THEN 0 WHEN 'mid' THEN 1 WHEN 'high' THEN 2 END"
+          }
+        ],
+        "title": "\u2764\ufe0f Resting HR \u00d7 mood",
+        "type": "bar"
+      },
+      {
+        "datasource": {
+          "type": "postgres",
+          "uid": "reflection01"
+        },
+        "fieldConfig": {
+          "defaults": {
+            "custom": {
+              "fillOpacity": 80,
+              "variant": "wide"
+            },
+            "unit": "number"
+          },
+          "overrides": []
+        },
+        "gridPos": {
+          "h": 8,
+          "w": 12,
+          "x": 0,
+          "y": 44
+        },
+        "id": 12,
+        "options": {
+          "bars": true,
+          "barRadius": 0,
+          "groupWidth": 0.5,
+          "showValue": "auto",
+          "stacking": "none",
+          "legend": {
+            "displayMode": "list",
+            "placement": "bottom",
+            "showLegend": true
+          },
+          "tooltip": {
+            "mode": "single"
+          }
+        },
+        "pluginVersion": "12.3.1",
+        "targets": [
+          {
+            "datasource": {
+              "type": "postgres",
+              "uid": "reflection01"
+            },
+            "rawQuery": true,
+            "refId": "A",
+            "resultFormat": "table",
+            "query": "SELECT phase, round(avg_mood::numeric,2) AS avg_mood, n\nFROM v_mood_by_cycle_phase\nORDER BY CASE phase WHEN '1-5 menses' THEN 0 WHEN '6-13 follicular' THEN 1 WHEN '14 ovulation' THEN 2\n  WHEN '15-28 luteal' THEN 3 WHEN '29-35 late luteal' THEN 4 ELSE 5 END"
+          },
+          {
+            "datasource": {
+              "type": "postgres",
+              "uid": "reflection01"
+            },
+            "rawQuery": true,
+            "refId": "B",
+            "resultFormat": "table",
+            "query": "SELECT phase, round(avg_mood::numeric,2) AS avg_mood, n\nFROM v_mood_by_cycle_phase\nORDER BY CASE phase WHEN '1-5 menses' THEN 0 WHEN '6-13 follicular' THEN 1 WHEN '14 ovulation' THEN 2\n  WHEN '15-28 luteal' THEN 3 WHEN '29-35 late luteal' THEN 4 ELSE 5 END"
+          }
+        ],
+        "title": "\ud83e\ude78 Jacqueline cycle phase \u00d7 mood",
+        "type": "bar"
+      },
+      {
+        "datasource": {
+          "type": "postgres",
+          "uid": "reflection01"
+        },
+        "fieldConfig": {
+          "defaults": {
+            "custom": {
+              "align": "auto"
+            }
+          },
+          "overrides": []
+        },
+        "gridPos": {
+          "h": 8,
+          "w": 16,
+          "x": 8,
+          "y": 44
+        },
+        "id": 13,
+        "options": {
+          "showHeader": true,
+          "sortBy": [
+            {
+              "displayName": "person",
+              "desc": false
+            }
+          ]
+        },
+        "pluginVersion": "12.3.1",
+        "targets": [
+          {
+            "datasource": {
+              "type": "postgres",
+              "uid": "reflection01"
+            },
+            "rawQuery": true,
+            "refId": "A",
+            "resultFormat": "table",
+            "query": "SELECT person, n,\n  round(mood_vs_hrv::numeric,3) AS mood_vs_hrv, round(mood_vs_sleep::numeric,3) AS mood_vs_sleep,\n  round(mood_vs_steps::numeric,3) AS mood_vs_steps, round(mood_vs_resthr::numeric,3) AS mood_vs_resthr,\n  round(mood_vs_cal::numeric,3) AS mood_vs_cal\nFROM v_mood_health_corr ORDER BY person"
+          }
+        ],
+        "title": "\ud83d\udccf Pearson r: mood vs health metric",
+        "type": "table"
+      }
+    ],
+    "preload": false,
+    "schemaVersion": 42,
+    "tags": [
+      "health",
+      "mood",
+      "reflection"
+    ],
+    "time": {
+      "from": "now-1y",
+      "to": "now"
+    },
+    "timepicker": {},
+    "timezone": "America/New_York",
+    "title": "Health & Mood",
+    "cursorSync": true
+  }
+}
