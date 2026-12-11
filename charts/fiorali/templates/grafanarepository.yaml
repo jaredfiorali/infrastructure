@@ -2,7 +2,7 @@
 apiVersion: grafana.integreatly.org/v1beta1
 kind: GrafanaManifest
 metadata:
-  name: jaredfiorali-infrastructure-repository
+  name: jaredfiorali-dashboards-repository
   namespace: {{ .Values.namespace }}
 spec:
   instanceSelector:
@@ -12,13 +12,13 @@ spec:
     apiVersion: provisioning.grafana.app/v0alpha1
     kind: Repository
     metadata:
-      name: jaredfiorali-infrastructure-repository
+      name: jaredfiorali-dashboards-repository
     spec:
       type: github
       connection:
-        name: jaredfiorali-infrastructure-connection
+        name: jaredfiorali-dashboards-connection
       github:
-        url: 'https://github.com/jaredfiorali/infrastructure'
+        url: 'https://github.com/jaredfiorali/dashboards'
         branch: 'main'
         path: 'dashboards/'
       sync:
@@ -33,7 +33,7 @@ spec:
 apiVersion: grafana.integreatly.org/v1beta1
 kind: GrafanaManifest
 metadata:
-  name: jaredfiorali-infrastructure-connection
+  name: jaredfiorali-dashboards-connection
   namespace: {{ .Values.namespace }}
 spec:
   instanceSelector:
@@ -64,11 +64,11 @@ spec:
     apiVersion: provisioning.grafana.app/v0alpha1
     kind: Connection
     metadata:
-      name: jaredfiorali-infrastructure-connection
+      name: jaredfiorali-dashboards-connection
     spec:
       title: grafana
       type: github
-      url: https://github.com/jaredfiorali/infrastructure
+      url: https://github.com/jaredfiorali/dashboards
       github:
         appID: '<GRAFANA_GIT_SYNC_APP_ID>'
         installationID: '<GRAFANA_GIT_SYNC_INSTALLATION_ID>'
