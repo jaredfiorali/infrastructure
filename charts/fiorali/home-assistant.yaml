@@ -228,6 +228,17 @@ postsyncHomeAssistantReload:
   url: ""
   maxAttempts: 30
   retryDelay: 5
+  resources:
+    limits:
+      cpu: 200m
+      memory: 128Mi
+    requests:
+      cpu: 50m
+      memory: 64Mi
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+    runAsGroup: 1000
 imageUpdater:
   enabled: true
 externalSecrets:

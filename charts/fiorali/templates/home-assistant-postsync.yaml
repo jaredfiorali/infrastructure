@@ -29,9 +29,11 @@ spec:
     spec:
       serviceAccountName: {{ .Values.name }}-postsync
       restartPolicy: OnFailure
+      podSecurityContext: {{- toYaml .Values.postsyncHomeAssistantReload.podSecurityContext | nindent 8 }}
       containers:
         - name: reload
           image: {{ .Values.postsyncHomeAssistantReload.image | default "curlimages/curl:latest" }}
+          resources: {{- toYaml .Values.postsyncHomeAssistantReload.resources | nindent 12 }}
           command: ["sh", "-c"]
           env:
             - name: HA_TOKEN
