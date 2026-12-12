@@ -6,7 +6,7 @@ replicaCount: 1
 strategyType: RollingUpdate
 image:
   repository: ghcr.io/twin/gatus
-  tag: latest@sha256:23b615b82e5fbdfa9a8d3803125e0ab58b4112924e3945a808e8a758d284a927
+  tag: latest@sha256:6bde4cf35335699e364655970f9d0d0c09eac35e4e7b2fdfe6919a5eaca73c44
 containerPorts:
 - containerPort: 8080
   name: gatus
