@@ -177,6 +177,12 @@ configuration.yaml: |
       name: Morning Suspicious Location
       mode: text
       max: 255
+    reflection_insights:
+      name: Reflection Insights
+      mode: text
+      # Full trend + correlation + prose report (~2-3KB); far above the 255-char
+      # cap on the morning helpers. The cronjob writes it via the REST API.
+      max: 8192
   input_number:
     morning_last_person_ts:
       name: Morning Last Person Timestamp

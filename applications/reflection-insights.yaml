@@ -1,0 +1,28 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  labels:
+    fiorali: 'true'
+  name: reflection-insights
+  namespace: argocd
+spec:
+  destination:
+    namespace: llmgenerator
+    server: https://kubernetes.default.svc
+  project: default
+  source:
+    chart: fiorali
+    helm:
+      valueFiles:
+      - values.yaml
+      - reflection-insights.yaml
+    repoURL: ghcr.io/jaredfiorali/helm-charts
+    targetRevision: '0.3.241'
+  syncPolicy:
+    automated:
+      enabled: true
+      prune: true
+      selfHeal: true
+    syncOptions:
+    - CreateNamespace=true
+    - ServerSideApply=true

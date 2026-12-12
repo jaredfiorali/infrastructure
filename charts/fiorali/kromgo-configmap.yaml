@@ -280,3 +280,8 @@ config.yaml: |-
       title: "Git Sync Last Success"
       valueTemplate: "{{ . | humanDuration }}"
       colors: [{color: "green", min: 0, max: 90000}, {color: "orange", min: 90001, max: 172800}, {color: "red", min: 172801, max: 999999}]
+    - name: reflection_insights_uptime
+      query: round((time() - max(kube_job_status_completion_time{job_name=~"reflection-insights-.*"} and on(job_name) kube_job_status_succeeded{job_name=~"reflection-insights-.*"} == 1)) / 3600, 1)
+      title: "Reflection Insights Hours Since Success"
+      suffix: "h"
+      colors: [{color: "green", min: 0, max: 36}, {color: "orange", min: 37, max: 72}, {color: "red", min: 73, max: 999999}]

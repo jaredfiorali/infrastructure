@@ -1,0 +1,380 @@
+run.py: |
+  #!/usr/bin/env python3
+  """
+  Reflection insights — daily trend + correlation report for one person.
+
+  Reads the `reflection` Postgres DB, computes last-week vs last-month trends and
+  mood correlations (pure-Python, no numpy), renders markdown, and (when oMLX
+  creds are present) appends an LLM-generated prose summary.
+
+  Env:
+    REFLECTION_DSN   postgres://reader:pass@host:5432/reflection   (required)
+    PERSON           which person to report on            (default: Jared)
+    HA_URL           HA base URL, e.g. http://home-assistant:8123  (required)
+    HA_ENTITY_ID     target helper, e.g. input_text.reflection_insights  (required)
+    HA_API_TOKEN     long-lived access token              (required)
+    OMLX_BASE_URL    e.g. https://host/v1                 (optional; template summary if absent)
+    OMLX_MODEL       model name                           (optional)
+    OMLX_API_KEY     bearer token                         (optional)
+  """
+  import os
+  import json
+  import math
+  import time
+  import urllib.request
+  from datetime import date, timedelta
+
+  try:
+      import psycopg2
+  except ImportError:
+      psycopg2 = None
+
+  PERSON = os.environ.get("PERSON", "Jared")
+  DSN = os.environ["REFLECTION_DSN"]
+
+  # Health columns we correlate with mood.
+  HEALTH_COLS = [
+      ("sleep_total_min", "Sleep (min)"),
+      ("sleep_rem_min", "REM sleep (min)"),
+      ("resting_hr", "Resting HR"),
+      ("hrv", "HRV"),
+      ("steps", "Steps"),
+      ("exercise_minutes", "Exercise (min)"),
+      ("active_calories", "Active calories"),
+  ]
+
+  WEEK_DAYS = 7
+  MONTH_DAYS = 30
+
+
+  def fetch(dsn, person, since, since_week):
+      if psycopg2 is None:
+          raise SystemExit("psycopg2 not installed")
+      conn = psycopg2.connect(dsn)
+      cur = conn.cursor()
+      # Daily mood + health series.
+      cur.execute(
+          """
+          SELECT day, mood, sleep_total_min, sleep_rem_min, resting_hr, hrv,
+                 steps, exercise_minutes, active_calories
+          FROM reflection
+          WHERE person = %s AND day >= %s
+          ORDER BY day
+          """,
+          (person, since),
+      )
+      rows = cur.fetchall()
+      # Activity presence per day (person, day, activity, mood).
+      cur.execute(
+          """
+          SELECT day, activity, mood
+          FROM reflection_activity
+          WHERE person = %s AND day >= %s
+          """,
+          (person, since_week),
+      )
+      acts = cur.fetchall()
+      conn.close()
+      return rows, acts
+
+
+  def daily(rows):
+      """day -> dict of aggregated values (avg mood if multiple entries)."""
+      acc = {}
+      for day, mood, st, sr, rhr, hrv, steps, ex, ac in rows:
+          if day is None:
+              continue
+          d = acc.setdefault(day, {"mood": [], "h": {}})
+          if mood is not None:
+              d["mood"].append(mood)
+          for k, v in [
+              ("sleep_total_min", st), ("sleep_rem_min", sr), ("resting_hr", rhr),
+              ("hrv", hrv), ("steps", steps), ("exercise_minutes", ex),
+              ("active_calories", ac),
+          ]:
+              if v is not None:
+                  d["h"].setdefault(k, []).append(v)
+      out = {}
+      for day, d in acc.items():
+          md = sum(d["mood"]) / len(d["mood"]) if d["mood"] else None
+          h = {k: (sum(float(x) for x in v) / len(v)) for k, v in d["h"].items()}
+          out[day] = {"mood": md, "h": h}
+      return out
+
+
+  def mean(xs):
+      xs = [float(x) for x in xs if x is not None]
+      return sum(xs) / len(xs) if xs else None
+
+
+  def pearson(xs, ys):
+      pairs = [(float(x), float(y)) for x, y in zip(xs, ys)
+               if x is not None and y is not None]
+      if len(pairs) < 3:
+          return None
+      xs = [p[0] for p in pairs]
+      ys = [p[1] for p in pairs]
+      mx, my = mean(xs), mean(ys)
+      num = sum((x - mx) * (y - my) for x, y in pairs)
+      dx = math.sqrt(sum((x - mx) ** 2 for x in xs))
+      dy = math.sqrt(sum((y - my) ** 2 for y in ys))
+      if dx == 0 or dy == 0:
+          return None
+      return num / (dx * dy)
+
+
+  def fmt(v, unit=""):
+      if v is None:
+          return "—"
+      return f"{v:.1f}{unit}"
+
+
+  def delta(cur, base):
+      if cur is None or base is None:
+          return None
+      return round(cur - base, 2)
+
+
+  def build_report(rows, acts):
+      today = date.today()
+      since_month = today - timedelta(days=MONTH_DAYS)
+      since_week = today - timedelta(days=WEEK_DAYS)
+      d = daily(rows)
+      days = sorted(d)
+      week_days = [x for x in days if x >= since_week]
+      month_days = [x for x in days if x >= since_month]
+
+      def agg(dayset, key="mood"):
+          if not dayset:
+              return None
+          if key == "mood":
+              vals = [d[x]["mood"] for x in dayset if d[x]["mood"] is not None]
+              return mean(vals)
+          vals = [d[x]["h"].get(key) for x in dayset if key in d[x]["h"]]
+          return mean(vals)
+
+      # ---- Trend table ----
+      week_mood = agg(week_days)
+      month_mood = agg(month_days)
+      def sign(v):
+          return "—" if v is None else f"{v:+.1f}"
+
+      rows_out = []
+      rows_out.append(("Mood", fmt(week_mood), fmt(month_mood),
+                       sign(delta(week_mood, month_mood))))
+      for col, label in HEALTH_COLS:
+          rows_out.append((label, fmt(agg(week_days, col)),
+                           fmt(agg(month_days, col)),
+                           sign(delta(agg(week_days, col), agg(month_days, col)))))
+      # Metrics with no data at all in this window.
+      missing = [label for col, label in HEALTH_COLS
+                 if agg(month_days, col) is None]
+      n_entries = len(rows)
+      n_days = len(days)
+
+      # ---- Correlations: health vs mood (last month) ----
+      corr_health = []
+      for col, label in HEALTH_COLS:
+          xs = [d[x]["h"].get(col) for x in days if col in d[x]["h"]]
+          ys = [d[x]["mood"] for x in days if d[x]["mood"] is not None]
+          r = pearson(xs, ys)
+          corr_health.append((label, r))
+
+      # ---- Correlations: activity presence vs mood ----
+      # Build day -> set(activities) and day->mood.
+      day_act = {}
+      for day, activity, mood in acts:
+          if day is None or mood is None:
+              continue
+          day_act.setdefault(day, set()).add(activity)
+      act_corr = {}
+      for activity in sorted(set(a for _, a, _ in acts)):
+          pres = [1.0 if activity in day_act.get(x, set()) else 0.0 for x in days
+                  if d[x]["mood"] is not None]
+          mood = [d[x]["mood"] for x in days if d[x]["mood"] is not None]
+          r = pearson(pres, mood)
+          if r is None:
+              continue
+          on = [d[x]["mood"] for x in days
+                if d[x]["mood"] is not None and activity in day_act.get(x, set())]
+          off = [d[x]["mood"] for x in days
+                 if d[x]["mood"] is not None and activity not in day_act.get(x, set())]
+          act_corr[activity] = {"r": r, "n_on": len(on),
+                                "mood_on": mean(on), "mood_off": mean(off)}
+
+      # ---- Render ----
+      L = []
+      L.append(f"# Reflection Insights — {PERSON}")
+      L.append("")
+      L.append(f"_Generated {today.isoformat()}. Window: last {MONTH_DAYS} days "
+               f"({n_days} logged days, {n_entries} entries.)._")
+      L.append("")
+      L.append("## Week vs. Month")
+      L.append("")
+      L.append("| Metric | Last 7d | Last 30d | 7d−30d |")
+      L.append("|---|---|---|---|")
+      for name, w, m, dl in rows_out:
+          L.append(f"| {name} | {w} | {m} | {dl} |")
+      L.append("")
+      if missing:
+          L.append(f"_No data this window: {', '.join(missing)}._")
+      L.append("")
+      L.append("## Mood × Health correlations (30d)")
+      L.append("")
+      L.append("Pearson r of daily health metric vs. daily mood. "
+               "Stronger |r| = tighter association.")
+      L.append("")
+      L.append("| Metric | r |")
+      L.append("|---|---|")
+      for label, r in sorted(corr_health, key=lambda t: abs(t[1] or 0), reverse=True):
+          if r is None:
+              continue
+          L.append(f"| {label} | {r:+.2f} |")
+      L.append("")
+      L.append("## Mood × Activity associations (30d)")
+      L.append("")
+      L.append("Avg mood on days the activity occurred vs. not, plus r. "
+               "Positive r / higher 'on' mood = that activity tracks with better mood.")
+      L.append("")
+      L.append("| Activity | r | days on | mood on | mood off |")
+      L.append("|---|---|---|---|---|")
+      for activity, info in sorted(act_corr.items(),
+                                   key=lambda kv: abs(kv[1]["r"] or 0), reverse=True):
+          r = info["r"]
+          if r is None:
+              continue
+          L.append(f"| {activity} | {r:+.2f} | {info['n_on']} | "
+                   f"{fmt(info['mood_on'])} | {fmt(info['mood_off'])} |")
+      L.append("")
+      L.append("_Associations with fewer than 5 'days on' are low-confidence (small sample)._")
+      L.append("")
+      return "\n".join(L), {"week_mood": week_mood, "month_mood": month_mood,
+                             "corr_health": corr_health, "act_corr": act_corr,
+                             "trend_rows": rows_out}
+
+
+  STATS_SNIPPET = """
+  Person: {person}
+  Logged days: {n_days}, entries: {n_entries}
+  Week mood: {week_mood}, Month mood: {month_mood}
+  Top health correlations: {top_health}
+  Top activity associations: {top_acts}
+  Trend (7d vs 30d): {trend}
+  """
+
+
+  def llm_prose(stats):
+      base = os.environ.get("OMLX_BASE_URL", "").rstrip("/")
+      key = os.environ.get("OMLX_API_KEY", "")
+      model = os.environ.get("OMLX_MODEL", "")
+      if not (base and key):
+          return None  # caller falls back to template
+      snippet = STATS_SNIPPET.format(
+          person=stats["person"], n_days=stats["n_days"], n_entries=stats["n_entries"],
+          week_mood=stats["week_mood"], month_mood=stats["month_mood"],
+          top_health=", ".join(f"{l}={r:+.2f}" for l, r in stats["top_health"][:4]),
+          top_acts=", ".join(f"{a}({r:+.2f})" for a, r in stats["top_acts"][:4]),
+          trend="see table",
+      )
+      prompt = (
+          "You are summarizing one person's daily self-reflection data (mood on a "
+          "0-4 scale, plus sleep, HRV, steps, exercise, and tagged activities). "
+          "Give 3-5 concise, plain-sentence insights: what's improving or worsening "
+          "this week vs. the month, which factors (sleep/HRV/exercise/activities) "
+          "track most with mood, and one practical suggestion. Be honest about weak "
+          "correlations; do not invent meaning from noise. Do not use markdown headers.\n\n"
+          f"Data:\n{snippet}"
+      )
+      payload = json.dumps({
+          "model": model,
+          "messages": [{"role": "user", "content": prompt}],
+          "temperature": 0.4,
+      }).encode()
+      req = urllib.request.Request(
+          base + "/chat/completions", data=payload,
+          headers={"Content-Type": "application/json",
+                   "Authorization": f"Bearer {key}"},
+      )
+      with urllib.request.urlopen(req, timeout=60) as resp:
+          out = json.loads(resp.read())
+      return out["choices"][0]["message"]["content"].strip()
+
+
+  def template_prose(stats):
+      wm, mm = stats["week_mood"], stats["month_mood"]
+      dirn = "up" if (wm is not None and mm is not None and wm > mm) else \
+             "down" if (wm is not None and mm is not None and wm < mm) else "flat"
+      top = stats["top_health"][0] if stats["top_health"] else None
+      s = f"> **Trend:** mood {dirn} this week ({fmt(wm)} vs {fmt(mm)} over 30d). "
+      if top and top[1] is not None:
+          s += f"Strongest health link this month: {top[0]} (r={top[1]:+.2f}). "
+      s += "See the tables for the full breakdown."
+      return s
+
+
+  def deliver_to_ha(full):
+      """Push the report to a Home Assistant input_text helper via the REST API.
+
+      Best-effort with retries, but a hard failure exits non-zero so the CronJob is
+      marked failed (and ReflectionInsightsFailed fires) — there is no PVC fallback,
+      so a failed delivery means the report did not land.
+      """
+      url = os.environ.get("HA_URL", "").rstrip("/")
+      entity = os.environ.get("HA_ENTITY_ID", "")
+      token = os.environ.get("HA_API_TOKEN", "")
+      if not (url and entity and token):
+          raise RuntimeError(
+              "HA delivery misconfigured: set HA_URL, HA_ENTITY_ID, HA_API_TOKEN")
+      endpoint = f"{url}/input_text/{entity}/set"
+      payload = json.dumps({"state": full}).encode()
+      last_err = None
+      for attempt in range(1, 4):
+          try:
+              req = urllib.request.Request(
+                  endpoint, data=payload, method="POST",
+                  headers={"Content-Type": "application/json",
+                           "Authorization": f"Bearer {token}"})
+              with urllib.request.urlopen(req, timeout=30) as resp:
+                  body = resp.read().decode()
+              if resp.status != 200:
+                  raise RuntimeError(f"HA returned HTTP {resp.status}: {body[:200]}")
+              print(f"\n[delivered to HA {entity} (attempt {attempt})]", flush=True)
+              return
+          except Exception as e:  # noqa: BLE001
+              last_err = e
+              print(f"\n[HA delivery attempt {attempt} failed: {e}]", flush=True)
+              time.sleep(2 * attempt)
+      raise RuntimeError(f"HA delivery failed after 3 attempts: {last_err}")
+
+
+  def main():
+      today = date.today()
+      rows, acts = fetch(DSN, PERSON, today - timedelta(days=MONTH_DAYS),
+                         today - timedelta(days=WEEK_DAYS))
+      if not rows:
+          raise SystemExit(
+              f"NO DATA: {len(rows)} reflection entries in the last {MONTH_DAYS} "
+              f"days for '{PERSON}' — data source may be down. Aborting without "
+              f"delivering so ReflectionInsightsFailed fires."
+          )
+      report, stats = build_report(rows, acts)
+      stats["person"] = PERSON
+      stats["n_days"] = len(daily(rows))
+      stats["n_entries"] = len(rows)
+      stats["top_health"] = sorted(
+          [(l, r) for l, r in stats["corr_health"] if r is not None],
+          key=lambda t: abs(t[1]), reverse=True)[:4]
+      stats["top_acts"] = sorted(
+          [(a, i["r"]) for a, i in stats["act_corr"].items() if i["r"] is not None],
+          key=lambda t: abs(t[1]), reverse=True)[:4]
+
+      prose = llm_prose(stats) or template_prose(stats)
+      full = report + "\n\n" + prose + "\n"
+
+      print(full)
+      deliver_to_ha(full)
+
+
+  if __name__ == "__main__":
+      main()
+

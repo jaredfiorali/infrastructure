@@ -1,0 +1,143 @@
+name: reflection-insights
+namespace: llmgenerator
+image:
+  repository: docker.io/library/python
+  tag: 3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
+  pullPolicy: IfNotPresent
+deployment:
+  enabled: false
+service:
+  enabled: false
+podDisruptionBudget:
+  enabled: false
+resources:
+  limits:
+    cpu: 250m
+    memory: 256Mi
+  requests:
+    cpu: 50m
+    memory: 64Mi
+cronjob:
+  enabled: true
+  schedule: "0 12 * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  restartPolicy: Never
+command:
+  exec: ["/bin/sh", "-c"]
+  args:
+    - |
+      set -e
+      echo "Installing psycopg2-binary..."
+      pip install --no-cache-dir --target=/work/whl psycopg2-binary
+      echo "Generating reflection insights..."
+      PYTHONPATH=/work/whl python /app/run.py
+env:
+- name: TZ
+  value: "UTC"
+- name: HOME
+  value: "/work"
+- name: TMPDIR
+  value: "/work"
+- name: PERSON
+  value: "Jared"
+# Home Assistant delivery target. HA_URL uses the fully-qualified in-cluster
+# service name (cross-namespace DNS needs <svc>.<ns>).
+- name: HA_URL
+  value: "http://home-assistant.home-assistant:8123"
+- name: HA_ENTITY_ID
+  value: "input_text.reflection_insights"
+# oMLX LLM prose (optional). Leave base URL/model empty for a template summary
+# until an oMLX endpoint + model are provided.
+- name: OMLX_BASE_URL
+  value: "http://192.168.15.4:8000/v1"
+- name: OMLX_MODEL
+  value: "Cyber-Tiel-Coder-35B-A3B-MLX-oQ6e"
+- name: REFLECTION_DSN
+  valueFrom:
+    secretKeyRef:
+      name: reflection-insights-secrets
+      key: REFLECTION_DSN
+- name: OMLX_API_KEY
+  valueFrom:
+    secretKeyRef:
+      name: reflection-insights-secrets
+      key: OMLX_API_KEY
+- name: HA_API_TOKEN
+  valueFrom:
+    secretKeyRef:
+      name: reflection-insights-secrets
+      key: HA_API_TOKEN
+volumeMounts:
+- name: script
+  mountPath: /app/run.py
+  subPath: run.py
+  readOnly: true
+- name: whl
+  mountPath: /work
+volumes:
+- name: script
+  configMap:
+    name: reflection-insights-configmap
+    defaultMode: 511
+- name: whl
+  emptyDir:
+    medium: Memory
+networkpolicy:
+  egress:
+    internet: true
+    network: true
+    namespaces: [postgres, home-assistant]
+containerSecurityContext:
+  allowPrivilegeEscalation: false
+  capabilities:
+    drop:
+    - ALL
+  readOnlyRootFilesystem: true
+  privileged: false
+podSecurityContext:
+  fsGroup: 1000
+  runAsNonRoot: true
+  runAsUser: 1000
+  runAsGroup: 1000
+externalSecrets:
+- name: reflection-insights-secrets
+  data:
+  - secretKey: REFLECTION_DSN
+    remoteRef:
+      key: /homelab/postgres/POSTGRES_URI
+  - secretKey: OMLX_API_KEY
+    remoteRef:
+      key: /homelab/reflection-insights/OMLX_API_KEY
+  - secretKey: HA_API_TOKEN
+    remoteRef:
+      key: /homelab/home-assistant/HA_API_TOKEN
+configMap:
+  enabled: true
+  valueFile: reflection-insights-configmap.yaml
+prometheusRules:
+  enabled: true
+  rules:
+  - alert: ReflectionInsightsStale
+    expr: time() - kube_job_status_completion_time{job_name=~"reflection-insights-.*",succeeded="1"} > 108000
+    for: 5m
+    labels:
+      severity: warning
+      component: reflection-insights
+      namespace: monitoring
+    annotations:
+      summary: "Reflection insights has not run in {{ $value | humanizeDuration }}"
+      description: "The reflection-insights job hasn't completed a successful run in 30+ hours."
+  - alert: ReflectionInsightsFailed
+    expr: kube_job_status_failed{job_name=~"reflection-insights-.*"} > 0
+    for: 5m
+    labels:
+      severity: critical
+      component: reflection-insights
+      namespace: monitoring
+    annotations:
+      summary: "Reflection insights job failed"
+      description: "A reflection-insights job has failed. Check the job logs."
+namespaceChart:
+  enabled: true
