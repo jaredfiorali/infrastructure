@@ -223,7 +223,7 @@ volume:
   size: "5368709120"
 postsyncHomeAssistantReload:
   enabled: true
-  image: curlimages/curl:1.8.4
+  image: curlimages/curl:latest
   # Defaults to http://home-assistant:8123/api/services/homeassistant/reload_all
   url: ""
   maxAttempts: 30

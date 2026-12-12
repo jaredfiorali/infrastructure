@@ -37,7 +37,7 @@ spec:
       securityContext: {{- toYaml .Values.postsyncHomeAssistantReload.podSecurityContext | nindent 8 }}
       containers:
         - name: reload
-          image: {{ .Values.postsyncHomeAssistantReload.image | default "curlimages/curl:1.8.4" }}
+          image: {{ .Values.postsyncHomeAssistantReload.image | default "curlimages/curl:latest" }}
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
