@@ -22,6 +22,8 @@ metadata:
     argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
 spec:
   ttlSecondsAfterFinished: 300
+  backoffLimit: 1
+  activeDeadlineSeconds: 600
   template:
     metadata:
       labels:
@@ -29,10 +31,19 @@ spec:
     spec:
       serviceAccountName: {{ .Values.name }}-postsync
       restartPolicy: OnFailure
-      podSecurityContext: {{- toYaml .Values.postsyncHomeAssistantReload.podSecurityContext | nindent 8 }}
+      # Rendered under securityContext (not podSecurityContext): this cluster's API server
+      # rejects the podSecurityContext field on Job/Pod specs, so the whole chart uses the
+      # pod-level securityContext key that it does accept.
+      securityContext: {{- toYaml .Values.postsyncHomeAssistantReload.podSecurityContext | nindent 8 }}
       containers:
         - name: reload
-          image: {{ .Values.postsyncHomeAssistantReload.image | default "curlimages/curl:latest" }}
+          image: {{ .Values.postsyncHomeAssistantReload.image | default "curlimages/curl:1.8.4" }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
           resources: {{- toYaml .Values.postsyncHomeAssistantReload.resources | nindent 12 }}
           command: ["sh", "-c"]
           env:
@@ -55,7 +66,7 @@ spec:
               while [ "$i" -le "$MAX_ATTEMPTS" ]; do
                 # On connection failure curl exits non-zero; capture that separately
                 # so code holds a clean HTTP code (000 = could not connect).
-                if code=$(curl -s -o /dev/null -w "%{http_code}" -X POST -H "Authorization: Bearer ${HA_TOKEN}" "${HA_URL}"); then
+                if code=$(curl -s --connect-timeout 3 --max-time 10 -o /dev/null -w "%{http_code}" -X POST -H "Authorization: Bearer ${HA_TOKEN}" "${HA_URL}"); then
                   :
                 else
                   code="000"
