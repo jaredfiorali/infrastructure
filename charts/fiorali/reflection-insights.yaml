@@ -47,7 +47,7 @@ env:
 - name: HA_URL
   value: "http://home-assistant.home-assistant:8123"
 - name: HA_ENTITY_ID
-  value: "input_text.reflection_insights"
+  value: "sensor.reflection_report"
 # oMLX LLM prose (optional). Leave base URL/model empty for a template summary
 # until an oMLX endpoint + model are provided.
 - name: OMLX_BASE_URL

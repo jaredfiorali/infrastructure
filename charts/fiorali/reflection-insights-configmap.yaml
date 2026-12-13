@@ -11,7 +11,7 @@ run.py: |
     REFLECTION_DSN   postgres://reader:pass@host:5432/reflection   (required)
     PERSON           which person to report on            (default: Jared)
     HA_URL           HA base URL, e.g. http://home-assistant:8123  (required)
-    HA_ENTITY_ID     target helper, e.g. input_text.reflection_insights  (required)
+    HA_ENTITY_ID     target entity, e.g. sensor.reflection_report  (required)
     HA_API_TOKEN     long-lived access token              (required)
     OMLX_BASE_URL    e.g. https://host/v1                 (optional; template summary if absent)
     OMLX_MODEL       model name                           (optional)
@@ -313,7 +313,12 @@ run.py: |
 
 
   def deliver_to_ha(full):
-      """Push the report to a Home Assistant input_text helper via the REST API.
+      """Push the report to a Home Assistant sensor via the REST API.
+
+      The full Markdown report is stored in the sensor's `report` attribute
+      (sensor.reflection_report): HA caps input_text/sensor *states* at 255 chars,
+      so a multi-KB report cannot live in a state. The iOS shortcut reads
+      attributes.report from GET /api/states/sensor.reflection_report.
 
       Best-effort with retries, but a hard failure exits non-zero so the CronJob is
       marked failed (and ReflectionInsightsFailed fires) — there is no PVC fallback,
@@ -325,8 +330,12 @@ run.py: |
       if not (url and entity and token):
           raise RuntimeError(
               "HA delivery misconfigured: set HA_URL, HA_ENTITY_ID, HA_API_TOKEN")
-      endpoint = f"{url}/input_text/{entity}/set"
-      payload = json.dumps({"state": full}).encode()
+      endpoint = f"{url}/api/states/{entity}"
+      # State stays short ("ok"); the full report lives in the `report` attribute so
+      # it is not subject to HA's 255-char state cap.
+      payload = json.dumps(
+          {"state": "ok", "attributes": {"report": full, "friendly_name": "Reflection Report"}}
+      ).encode()
       last_err = None
       for attempt in range(1, 4):
           try:
