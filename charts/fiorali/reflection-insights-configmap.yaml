@@ -383,13 +383,14 @@ run.py: |
       return s[:255]
 
 
-  def deliver_to_ha(full):
+  def deliver_to_ha(full, facts):
       """Push the report to a Home Assistant sensor via the REST API.
 
       The full Markdown report is stored in the sensor's `report` attribute
       (sensor.reflection_report): HA caps input_text/sensor *states* at 255 chars,
       so a multi-KB report cannot live in a state. The iOS shortcut reads
-      attributes.report from GET /api/states/sensor.reflection_report.
+      attributes.report from GET /api/states/sensor.reflection_report. The compact
+      reflection facts ride alongside it in the `facts` attribute (<=255 chars).
 
       Best-effort with retries, but a hard failure exits non-zero so the CronJob is
       marked failed (and ReflectionInsightsFailed fires) — there is no PVC fallback,
@@ -404,8 +405,14 @@ run.py: |
       endpoint = f"{url}/api/states/{entity}"
       # State stays short ("ok"); the full report lives in the `report` attribute so
       # it is not subject to HA's 255-char state cap.
+      # State stays short ("ok"); the full report lives in the `report` attribute so
+      # it is not subject to HA's 255-char state cap. The compact reflection facts
+      # (<=255 chars) ride alongside it in the `facts` attribute, so the iOS shortcut
+      # reads both attributes.report and attributes.facts from this one entity.
       payload = json.dumps(
-          {"state": "ok", "attributes": {"report": full, "friendly_name": "Reflection Report"}}
+          {"state": "ok", "attributes": {
+              "report": full, "facts": facts[:255],
+              "friendly_name": "Reflection Report"}}
       ).encode()
       last_err = None
       for attempt in range(1, 4):
@@ -427,49 +434,6 @@ run.py: |
               print(f"\n[HA delivery attempt {attempt} failed: {e}]", flush=True)
               time.sleep(2 * attempt)
       raise RuntimeError(f"HA delivery failed after 3 attempts: {last_err}")
-
-
-  def deliver_facts_to_ha(facts):
-      """Push the compact reflection facts to an input_text for the iOS shortcut.
-
-      input_text states cap at 255 chars, so the facts string is kept <=255 and lives
-      in the entity's state (value). The shortcut reads it and phrases it in the spoken
-      morning-brief voice. Best-effort with retries; a hard failure exits non-zero so
-      the CronJob is marked failed.
-      """
-      url = os.environ.get("HA_URL", "").rstrip("/")
-      entity = os.environ.get(
-          "HA_FACTS_ENTITY_ID", "input_text.morning_reflection_facts")
-      token = os.environ.get("HA_API_TOKEN", "")
-      if not (url and entity and token):
-          raise RuntimeError(
-              "HA facts delivery misconfigured: set HA_URL, HA_FACTS_ENTITY_ID, "
-              "HA_API_TOKEN")
-      facts = facts[:255]
-      endpoint = f"{url}/api/states/{entity}"
-      payload = json.dumps(
-          {"state": facts, "attributes": {"friendly_name": "Morning Reflection Facts"}}
-      ).encode()
-      last_err = None
-      for attempt in range(1, 4):
-          try:
-              req = urllib.request.Request(
-                  endpoint, data=payload, method="POST",
-                  headers={"Content-Type": "application/json",
-                           "Authorization": f"Bearer {token}"})
-              with urllib.request.urlopen(req, timeout=30) as resp:
-                  body = resp.read().decode()
-              if resp.status not in (200, 201):
-                  raise RuntimeError(f"HA returned HTTP {resp.status}: {body[:200]}")
-              print(
-                  f"\n[reflection facts delivered to HA {entity} "
-                  f"({len(facts)} chars, attempt {attempt})]", flush=True)
-              return
-          except Exception as e:  # noqa: BLE001
-              last_err = e
-              print(f"\n[HA facts delivery attempt {attempt} failed: {e}]", flush=True)
-              time.sleep(2 * attempt)
-      raise RuntimeError(f"HA facts delivery failed after 3 attempts: {last_err}")
 
 
   def main():
@@ -494,11 +458,13 @@ run.py: |
           key=lambda t: abs(t[1]), reverse=True)[:4]
 
       # Compact facts for the iOS shortcut to phrase in the spoken morning voice.
-      # Delivered before the prose step so the facts land even if oMLX is down.
+      # Kept <=255 and delivered alongside the report as the `facts` attribute on
+      # sensor.reflection_report. Computed before the prose step so the facts are in
+      # memory even if oMLX is down; deliver_to_ha always runs (prose is guarded), so
+      # the facts still land.
       act_trends = fetch_activity_trends(DSN, PERSON, today - timedelta(days=MONTH_DAYS),
                                          today - timedelta(days=WEEK_DAYS))
       facts = distill_facts(stats, act_trends)
-      deliver_facts_to_ha(facts)
 
       try:
           prose = llm_prose(stats) or template_prose(stats)
@@ -510,7 +476,7 @@ run.py: |
       full = report + "\n\n" + prose + "\n"
 
       print(full)
-      deliver_to_ha(full)
+      deliver_to_ha(full, facts)
 
 
   if __name__ == "__main__":
