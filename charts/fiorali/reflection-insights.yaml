@@ -56,7 +56,7 @@ env:
 - name: OMLX_BASE_URL
   value: "http://192.168.15.4:8000/v1"
 - name: OMLX_MODEL
-  value: "Cyber-Tiel-Coder-35B-A3B-MLX-oQ6e"
+  value: "Tiel-Coder-35B-A3B-MLX-oQ6e-MTP"
 - name: REFLECTION_DSN
   valueFrom:
     secretKeyRef:
