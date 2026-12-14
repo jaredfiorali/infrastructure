@@ -19,7 +19,7 @@ resources:
     memory: 64Mi
 cronjob:
   enabled: true
-  schedule: "0 12 * * *"
+  schedule: "0 7 * * *"
   concurrencyPolicy: Forbid
   successfulJobsHistoryLimit: 3
   failedJobsHistoryLimit: 3
@@ -48,6 +48,9 @@ env:
   value: "http://home-assistant.home-assistant:8123"
 - name: HA_ENTITY_ID
   value: "sensor.reflection_report"
+# Compact reflection facts for the iOS shortcut to phrase in the spoken morning voice.
+- name: HA_FACTS_ENTITY_ID
+  value: "input_text.morning_reflection_facts"
 # oMLX LLM prose (optional). Leave base URL/model empty for a template summary
 # until an oMLX endpoint + model are provided.
 - name: OMLX_BASE_URL

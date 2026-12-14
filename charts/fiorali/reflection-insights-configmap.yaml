@@ -78,6 +78,33 @@ run.py: |
       return rows, acts
 
 
+  def fetch_activity_trends(dsn, person, since_month, since_week):
+      """Per-activity day counts over the last month, split 7d vs 30d.
+
+      Used to distill the compact facts line: lets the spoken summary say things
+      like "you've been overeating more than usual" by comparing this week's
+      frequency to the month's.
+      """
+      if psycopg2 is None:
+          return {}
+      conn = psycopg2.connect(dsn)
+      cur = conn.cursor()
+      cur.execute(
+          """
+          SELECT activity,
+                 count(*) FILTER (WHERE day >= %s) AS n_7,
+                 count(*) FILTER (WHERE day >= %s) AS n_30
+          FROM reflection_activity
+          WHERE person = %s AND day >= %s
+          GROUP BY activity
+          """,
+          (since_week, since_month, person, since_month),
+      )
+      rows = cur.fetchall()
+      conn.close()
+      return {a: {"n_7": n7, "n_30": n30} for a, n7, n30 in rows}
+
+
   def daily(rows):
       """day -> dict of aggregated values (avg mood if multiple entries)."""
       acc = {}
@@ -312,6 +339,50 @@ run.py: |
       return s
 
 
+  def distill_facts(stats, act_trends):
+      """Distill stats into a compact (<=255 char) facts line for the iOS shortcut.
+
+      Deliberately terse and machine-compact rather than prose: the shortcut reads
+      this input_text value and phrases it in the spoken morning-brief voice.
+      Includes the mood trend, health-mood correlations, and this-week vs this-month
+      activity frequency, so it can say "you've been overeating more than usual" or
+      "more sleep tracks with your mood".
+      """
+      parts = []
+      wm, mm = stats["week_mood"], stats["month_mood"]
+      if wm is not None and mm is not None:
+          d = round(wm - mm, 1)
+          parts.append(f"Mood {fmt(wm)} vs {fmt(mm)} ({d:+.1f}, {stats['n_days']}d)")
+      health_links = []
+      for label, r in stats["top_health"]:
+          if r is None:
+              continue
+          health_links.append(f"{label} {r:+.2f}")
+          if len(health_links) >= 3:
+              break
+      if health_links:
+          parts.append("Health-mood: " + ", ".join(health_links))
+      act_freq = [(a, t["n_7"], t["n_30"]) for a, t in act_trends.items()
+                  if t["n_7"] >= 1]
+      act_freq.sort(key=lambda x: x[1], reverse=True)
+      act_freq = act_freq[:4]
+      if act_freq:
+          parts.append("Act 7v30d: " + ", ".join(
+              f"{a} {n7}/{n30}" for a, n7, n30 in act_freq))
+      if stats["top_acts"]:
+          a, r = stats["top_acts"][0]
+          info = stats["act_corr"].get(a, {})
+          on = info.get("mood_on")
+          off = info.get("mood_off")
+          if on is not None and off is not None:
+              parts.append(f"Act-mood: {a} {r:+.2f} (on {fmt(on)}/off {fmt(off)})")
+      s = " | ".join(parts)
+      while len(s) > 255 and len(parts) > 1:
+          parts.pop()
+          s = " | ".join(parts)
+      return s[:255]
+
+
   def deliver_to_ha(full):
       """Push the report to a Home Assistant sensor via the REST API.
 
@@ -345,7 +416,9 @@ run.py: |
                            "Authorization": f"Bearer {token}"})
               with urllib.request.urlopen(req, timeout=30) as resp:
                   body = resp.read().decode()
-              if resp.status != 200:
+              # HA returns 201 when it *creates* the sensor on the first write and
+              # 200 on later updates; accept both as success.
+              if resp.status not in (200, 201):
                   raise RuntimeError(f"HA returned HTTP {resp.status}: {body[:200]}")
               print(f"\n[delivered to HA {entity} (attempt {attempt})]", flush=True)
               return
@@ -354,6 +427,49 @@ run.py: |
               print(f"\n[HA delivery attempt {attempt} failed: {e}]", flush=True)
               time.sleep(2 * attempt)
       raise RuntimeError(f"HA delivery failed after 3 attempts: {last_err}")
+
+
+  def deliver_facts_to_ha(facts):
+      """Push the compact reflection facts to an input_text for the iOS shortcut.
+
+      input_text states cap at 255 chars, so the facts string is kept <=255 and lives
+      in the entity's state (value). The shortcut reads it and phrases it in the spoken
+      morning-brief voice. Best-effort with retries; a hard failure exits non-zero so
+      the CronJob is marked failed.
+      """
+      url = os.environ.get("HA_URL", "").rstrip("/")
+      entity = os.environ.get(
+          "HA_FACTS_ENTITY_ID", "input_text.morning_reflection_facts")
+      token = os.environ.get("HA_API_TOKEN", "")
+      if not (url and entity and token):
+          raise RuntimeError(
+              "HA facts delivery misconfigured: set HA_URL, HA_FACTS_ENTITY_ID, "
+              "HA_API_TOKEN")
+      facts = facts[:255]
+      endpoint = f"{url}/api/states/{entity}"
+      payload = json.dumps(
+          {"state": facts, "attributes": {"friendly_name": "Morning Reflection Facts"}}
+      ).encode()
+      last_err = None
+      for attempt in range(1, 4):
+          try:
+              req = urllib.request.Request(
+                  endpoint, data=payload, method="POST",
+                  headers={"Content-Type": "application/json",
+                           "Authorization": f"Bearer {token}"})
+              with urllib.request.urlopen(req, timeout=30) as resp:
+                  body = resp.read().decode()
+              if resp.status not in (200, 201):
+                  raise RuntimeError(f"HA returned HTTP {resp.status}: {body[:200]}")
+              print(
+                  f"\n[reflection facts delivered to HA {entity} "
+                  f"({len(facts)} chars, attempt {attempt})]", flush=True)
+              return
+          except Exception as e:  # noqa: BLE001
+              last_err = e
+              print(f"\n[HA facts delivery attempt {attempt} failed: {e}]", flush=True)
+              time.sleep(2 * attempt)
+      raise RuntimeError(f"HA facts delivery failed after 3 attempts: {last_err}")
 
 
   def main():
@@ -376,6 +492,13 @@ run.py: |
       stats["top_acts"] = sorted(
           [(a, i["r"]) for a, i in stats["act_corr"].items() if i["r"] is not None],
           key=lambda t: abs(t[1]), reverse=True)[:4]
+
+      # Compact facts for the iOS shortcut to phrase in the spoken morning voice.
+      # Delivered before the prose step so the facts land even if oMLX is down.
+      act_trends = fetch_activity_trends(DSN, PERSON, today - timedelta(days=MONTH_DAYS),
+                                         today - timedelta(days=WEEK_DAYS))
+      facts = distill_facts(stats, act_trends)
+      deliver_facts_to_ha(facts)
 
       prose = llm_prose(stats) or template_prose(stats)
       full = report + "\n\n" + prose + "\n"

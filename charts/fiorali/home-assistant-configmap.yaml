@@ -169,6 +169,10 @@ configuration.yaml: |
       name: Morning History
       mode: text
       max: 255
+    morning_reflection_facts:
+      name: Morning Reflection Facts
+      mode: text
+      max: 255
     morning_light_location:
       name: Morning Light Location
       mode: text
