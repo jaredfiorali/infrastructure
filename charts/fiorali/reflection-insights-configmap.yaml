@@ -500,7 +500,13 @@ run.py: |
       facts = distill_facts(stats, act_trends)
       deliver_facts_to_ha(facts)
 
-      prose = llm_prose(stats) or template_prose(stats)
+      try:
+          prose = llm_prose(stats) or template_prose(stats)
+      except Exception as e:  # noqa: BLE001
+          # oMLX can be misconfigured (base URL == model name), 507, or time out.
+          # Never let the prose step kill the job: facts already landed above.
+          print(f"\n[oMLX prose unavailable, using template: {e}]", flush=True)
+          prose = template_prose(stats)
       full = report + "\n\n" + prose + "\n"
 
       print(full)
