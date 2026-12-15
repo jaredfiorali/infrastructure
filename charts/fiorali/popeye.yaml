@@ -176,7 +176,7 @@ configMap:
             cronjobs:
               instances:
                 - labels:
-                    app: [popeye, git-sync, kometa, supabase-backup, ytdl-sub]
+                    app: [popeye, git-sync, kometa, supabase-backup, ytdl-sub, reflection-insights]
                   codes: [1501] # => Cronjob not ready
                 - containers: [kometa-init, home-assistant-init]
                   codes: [101] # => Image tagged 'latest' in use
@@ -235,10 +235,10 @@ configMap:
                     app: [git-sync, kometa, popeye, supabase-backup, ytdl-sub]
                   codes: [1200] # => No pods match network policy
                 - labels:
-                    app: [home-assistant, influxdb, linkding, scrypted, sillytavern, unifi-poller, tdarr, postgres, gatus]
+                    app: [home-assistant, influxdb, linkding, scrypted, sillytavern, unifi-poller, tdarr, postgres, gatus, reflection-insights]
                   codes: [1206] # => Can't match 192.168.0.0/16 (ingress)
                 - labels:
-                    app: [git-sync, romm, kometa, metube, linkding, cloudflared, dawarich-app, dawarich-sidekiq, grafana, plex, prowlarr, flaresolverr, radarr, ssh, sonarr, transmission, tautulli, tdarr, gatus, ytdl-sub]
+                    app: [git-sync, romm, kometa, metube, linkding, cloudflared, dawarich-app, dawarich-sidekiq, grafana, plex, prowlarr, flaresolverr, radarr, ssh, sonarr, transmission, tautulli, tdarr, gatus, ytdl-sub, reflection-insights]
                   codes: [1207] # => Can't match 192.168.0.0/16 (egress)
             # Configure the pods linter for v1/pods.
             pods:
