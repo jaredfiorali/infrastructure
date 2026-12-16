@@ -20,6 +20,10 @@ resources:
 cronjob:
   enabled: true
   schedule: "0 7 * * *"
+  # Cluster cronjob controller runs in US/Eastern local time, so an empty
+  # timeZone would fire at 7 AM Eastern (12:00 UTC). Pin to UTC to get a true
+  # 07:00 UTC run regardless of the controller's local timezone.
+  timeZone: "UTC"
   concurrencyPolicy: Forbid
   successfulJobsHistoryLimit: 3
   failedJobsHistoryLimit: 3

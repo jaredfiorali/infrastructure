@@ -8,6 +8,9 @@ metadata:
     app: {{ .Values.name }}
 spec:
   schedule: {{ .Values.cronjob.schedule | quote }}
+  {{- if .Values.cronjob.timeZone }}
+  timeZone: {{ .Values.cronjob.timeZone | quote }}
+  {{- end }}
   concurrencyPolicy: {{ .Values.cronjob.concurrencyPolicy | default "Forbid" }}
   {{- if .Values.cronjob.suspend }}
   suspend: {{ .Values.cronjob.suspend }}
