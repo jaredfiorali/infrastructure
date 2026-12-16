@@ -146,3 +146,5 @@ prometheusRules:
       description: "A reflection-insights job has failed. Check the job logs."
 namespaceChart:
   enabled: true
+imageUpdater:
+  enabled: true
