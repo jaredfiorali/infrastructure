@@ -5,7 +5,7 @@ description: Add or update a homelab service's monitoring badges (Uptime + Laten
 
 # Metrics Pipeline
 
-Add or change a service's live badges (Uptime 30d + Latency 30d) shown in the README. The pipeline is:
+Add or change a service's live badges (Uptime 24h + Latency 24h) shown in the README. The pipeline is:
 
 **Gatus** (health check) → **Kromgo** (turn Gatus results into metrics) → **git-sync** (fetch metrics and publish JSON + SVG to the `gh-pages` branch) → **README** (render the badges).
 
@@ -34,11 +34,11 @@ Add an entry under `endpoints:` (next to siblings in the same group):
 Add two metrics keyed on the Gatus key:
 ```yaml
 - name: <service>_uptime
-  query: round(sum(increase(gatus_results_total{key="<key>", success="true"}[30d])) / sum(increase(gatus_results_total{key="<key>"}[30d])) * 100, 1)
+  query: round(sum(increase(gatus_results_total{key="<key>", success="true"}[24h])) / sum(increase(gatus_results_total{key="<key>"}[24h])) * 100, 1)
   suffix: "%"
   colors: [{color: "green", min: 99, max: 100}, {color: "orange", min: 95, max: 98.99}, {color: "red", min: 0, max: 94.99}]
 - name: <gatus_key>
-  query: round(avg_over_time(gatus_results_duration_seconds{key="<key>"}[30d]) * 1000, 1)
+  query: round(avg_over_time(gatus_results_duration_seconds{key="<key>"}[24h]) * 1000, 1)
   suffix: "ms"
   colors: [{color: "green", min: 0, max: 150}, {color: "orange", min: 151, max: 400}, {color: "red", min: 401, max: 999999}]
 ```
@@ -55,7 +55,7 @@ Add a row to the table for the service's category: Media Management, Kubernetes 
 
 Two badges:
 ```
-![Up](https://img.shields.io/endpoint?url=https://jaredfiorali.github.io/infrastructure/<service>_uptime.json&style=flat-square&label=Up&nbsp;30d)&nbsp;[![Latency&nbsp;30d](https://img.shields.io/endpoint?url=https://jaredfiorali.github.io/infrastructure/<gatus_key>.json&style=flat-square&label=Latency&nbsp;30d)](https://jaredfiorali.github.io/infrastructure/badges/<gatus_key>-chart.svg)
+![Up](https://img.shields.io/endpoint?url=https://jaredfiorali.github.io/infrastructure/<service>_uptime.json&style=flat-square&label=Up&nbsp;24h)&nbsp;[![Latency&nbsp;24h](https://img.shields.io/endpoint?url=https://jaredfiorali.github.io/infrastructure/<gatus_key>.json&style=flat-square&label=Latency&nbsp;24h)](https://jaredfiorali.github.io/infrastructure/badges/<gatus_key>-chart.svg)
 ```
 - The **Metrics column is width-padded** to align the table. Don't hand-space it — measure a neighbor row and rebuild the row programmatically:
 ```sh
