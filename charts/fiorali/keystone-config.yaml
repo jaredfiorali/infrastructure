@@ -17,7 +17,12 @@ config.yaml: |
     threads: 2                  # cap CLIP inference threads to the Pi's cores
 
   # --- event descriptions (vision) ---
-  vision: disabled              # no Ollama/API needed; leaves Find Anything fully working
+  # The AIO entrypoint dereferences `vision` as a mapping (vision.provider), so it must
+  # be a mapping, not a bare scalar: `vision: disabled` makes the entrypoint's
+  # vision.get("base_url") crash with 'str' has no attribute 'get'. provider: disabled
+  # turns vision off while leaving Find Anything (embeddings) fully working.
+  vision:
+    provider: disabled
 
   # --- AI Port detector (only used if aiport.enabled is turned on later) ---
   aiport:
