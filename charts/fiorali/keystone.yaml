@@ -46,9 +46,11 @@ resources:
     memory: 2Gi
 # The AIO entrypoint bootstraps as root (initdb, TLS, /run/postgresql) then drops
 # to uid 10001 for the main process, which binds :443 -> needs NET_BIND_SERVICE.
-# readOnlyRootFilesystem is true: every writable path is a mount. /data is the PVC
-# (Postgres cluster, models, state, config); /run/postgresql and /tmp are emptyDirs
-# (the socket dir is recreated each start; /tmp is temp-file insurance for the ML libs).
+# readOnlyRootFilesystem is true: every writable path is a mount. The single keystone
+# PVC is mounted at both /data and /run (one volume, two paths). /run/postgresql is
+# therefore a regular directory on the PVC that the entrypoint can chmod (mounting the
+# emptyDir directly at /run/postgresql made it a mount point, which cannot be chmod'd).
+# The socket is recreated as postgres on every start. /tmp is an emptyDir.
 containerSecurityContext:
   enabled: true
   allowPrivilegeEscalation: true
@@ -61,10 +63,13 @@ containerSecurityContext:
     - SETUID
     - SETGID
     - NET_BIND_SERVICE
-    # Bootstrap runs as root and chowns /data + /run/postgresql to postgres/keystone
-    # and traverses the 0700 keystone state dir (lines 41/51/87 of aio-entrypoint.sh).
-    # Dropping ALL removed these DAC caps, so root could no longer chown or search.
-    # Only held during bootstrap; setpriv drops to uid 10001 clears them for keystone run.
+    - FOWNER
+    # Bootstrap runs as root and creates/chowns/chmods the postgres and keystone dirs
+    # via `install -d -m ... -o ...` (aio-entrypoint.sh lines 41/86/87). chown needs
+    # CAP_CHOWN; chmod of a dir owned by postgres/keystone needs CAP_FOWNER (root
+    # without it cannot chmod another user's files). Dropping ALL removed FOWNER, so
+    # the entrypoint's chmod failed with EPERM -> crash loop. Only held during
+    # bootstrap; setpriv drops to uid 10001 clears them for keystone run.
     - DAC_OVERRIDE
     - DAC_READ_SEARCH
 probes:
@@ -103,19 +108,19 @@ service:
 hostNetwork: true
 dnsPolicy: ClusterFirstWithHostNet
 volumeMounts:
-# /data holds the Postgres cluster, models, state and config (the image's VOLUME).
+# The single keystone PVC, mounted at both /data and /run. /data holds the Postgres
+# cluster, models, state and config; /run keeps /run/postgresql a regular (chmod-able)
+# directory. One PVC, two mount paths.
 - name: keystone-data
   mountPath: /data
+- name: keystone-data
+  mountPath: /run
 # config.yaml is mounted read-only as a subPath so edits restart the pod; it is
 # never rewritten at runtime, so a ConfigMap subPath is safe.
 - name: keystone-config
   mountPath: /data/config.yaml
   subPath: config.yaml
   readOnly: true
-# /run/postgresql holds the Postgres unix socket; the entrypoint recreates it (as
-# postgres) on every start, so it's an ephemeral emptyDir, not part of the PVC.
-- name: keystone-pg-socket
-  mountPath: /run/postgresql
 # /tmp is temp-file insurance for the ML libraries under a read-only rootfs.
 - name: keystone-tmp
   mountPath: /tmp
@@ -127,8 +132,6 @@ volumes:
   configMap:
     name: keystone-configmap
     defaultMode: 0444
-- name: keystone-pg-socket
-  emptyDir: {}
 - name: keystone-tmp
   emptyDir: {}
 configMap:
