@@ -36,6 +36,30 @@ config.yaml: |
     detector_variant: yolox_tiny # smallest/lightest detector
     detector_threads: 2
 
+  # --- face recognition (Protect already has Face Recognition on; off by default here) ---
+  # Runs per-event on the CPU. InsightFace weights are licensed for non-commercial/personal use.
+  faces:
+    enabled: true
+    threads: 2                  # cap to the Pi's cores
+    min_similarity: 0.45        # conservative: strangers score well below this
+    propagate: true             # carry recognized names across cameras
+    # Add photos to name people: <state_dir>/faces/<Person Name>/*.jpg (5-10 clear shots each)
+
+  # --- face enhance (on-demand when you press "Enhance" in Protect; preload off to save RAM) ---
+  enhance:
+    enabled: true
+    backend: gfpgan             # ~340 MB download, ~1 s/face on 2 CPU threads
+    preload: false              # load on first request, free after idle
+    threads: 2
+
+  # --- license plate recognition (Protect already has LPR on; runs per vehicle event) ---
+  lpr:
+    enabled: true
+    detector: yolox_tiny        # lightest (~20 MB)
+    ocr_model: cct_s_v2         # faster OCR
+    threads: 2
+    plate_formats: [us]         # change to your region (us, de) for look-alike fixes
+
   # --- status dashboard ---
   web:
     bind_host: 0.0.0.0          # expose :8088 so the LAN / ingress can reach the dashboard
