@@ -17,7 +17,7 @@ spec:
       - values.yaml
       - reflection-insights.yaml
     repoURL: ghcr.io/jaredfiorali/helm-charts
-    targetRevision: '0.3.261'
+    targetRevision: '0.3.262'
   syncPolicy:
     automated:
       enabled: true

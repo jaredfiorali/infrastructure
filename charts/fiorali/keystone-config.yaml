@@ -15,6 +15,12 @@ config.yaml: |
     quantization: int8          # int8 (~2 GiB) | fp32 (~4.5 GiB, default, x86-friendly)
     lazy_text_model: true       # load the CLIP text encoder only on first search
     threads: 2                  # cap CLIP inference threads to the Pi's cores
+    # Backfill older events recorded before adoption (off by default). Needs Protect's
+    # "Backfill older events" on too, and the default `clip` backend (set above). Runs on
+    # the CPU and can keep a small ARM host busy for hours, so pause briefly per event.
+    retroactive_processing: true
+    retroactive_max_queued: 50  # holds one full Protect idle batch
+    retroactive_batch_delay_ms: 200
 
   # --- event descriptions (vision) ---
   # The AIO entrypoint dereferences `vision` as a mapping (vision.provider), so it must
