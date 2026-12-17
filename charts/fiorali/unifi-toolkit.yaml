@@ -1,0 +1,133 @@
+# unifi-toolkit = web UI for managing UniFi OS controllers (UDM / UCG / Cloud Key
+# Gen2+): Wi-Fi Stalker, Threat Watch, Network Pulse, House Arrest. Single Python
+# container on :8000 that reads config from environment variables and persists a
+# SQLite DB at /app/data. Runs as non-root uid 1000 (user `toolkit`).
+#
+# Deployment model: LOCAL mode (no bundled Caddy, no login screen) fronted by the
+# cluster Traefik ingress at unifi-toolkit.fiora.li, which already terminates TLS.
+# This is intended to stay internal on the LAN (not internet-exposed), so no app-level
+# auth is configured -- the app's local mode has no login, only CSRF protection on
+# API calls. (The app offers no "auth on in local mode"; a login screen requires
+# DEPLOYMENT_TYPE=production, which we're not using here.)
+#
+# Config: supplied as environment variables (the app reads os.environ via
+# pydantic-settings), each sensitive value pulled from its own SSM parameter by
+# External Secrets and referenced with valueFrom.secretKeyRef -- same pattern as
+# home-assistant.yaml. No .env file is mounted; run.py only needs ENCRYPTION_KEY to
+# be present as an env var.
+name: unifi-toolkit
+namespace: unifi-toolkit
+deployment:
+  enabled: true
+  replicaCount: 1
+image:
+  repository: ghcr.io/crosstalk-solutions/unifi-toolkit
+  tag: latest@sha256:1b955163482e1434e27af8ed09a4d2366b1005b7d044fc97c9925d2b3123f9b6
+containerPorts:
+- containerPort: 8000
+  name: unifi-toolkit
+  protocol: TCP
+resources:
+  # Lightweight dashboard + SQLite. The 1-2 GB figures in the app docs are for the
+  # whole host, not this container, so keep it small on the Pi workers.
+  limits:
+    cpu: "500m"
+    memory: 512Mi
+  requests:
+    cpu: 100m
+    memory: 256Mi
+probes:
+  # /health is served on :8000 (curl, per the Dockerfile HEALTHCHECK) and is a public
+  # path, so Gatus can probe it without credentials. Migrations run at startup, so
+  # give startupProbe generous budget; readiness/liveness then poll it.
+  httpGet:
+    path: /health
+    port: unifi-toolkit
+  startupProbe:
+    failureThreshold: 30
+    periodSeconds: 5
+  readinessProbe:
+    failureThreshold: 3
+    periodSeconds: 10
+  livenessProbe:
+    failureThreshold: 3
+    periodSeconds: 15
+ingress:
+  enabled: true
+  # No className: relies on the cluster default IngressClass (Traefik), like every
+  # other service. Host defaults to <name>.fiora.li = unifi-toolkit.fiora.li.
+service:
+  enabled: true
+  ports:
+  - name: unifi-toolkit
+    port: 8000
+    protocol: TCP
+    targetPort: unifi-toolkit
+# The app needs exactly one writable path: /app/data (SQLite DB + journal/wal).
+# Everything else under /app is read-only app code, so readOnlyRootFilesystem is safe
+# with just this volume mounted there.
+#
+# Currently an emptyDir for a test deploy -- the DB is wiped on every restart/reschedule.
+# When/if you want to keep the data, replace the emptyDir below with the `volume:` block
+# (2 GiB Longhorn) at the bottom of this file and delete emptyDir.
+volumeMounts:
+- name: unifi-toolkit-data
+  mountPath: /app/data
+volumes:
+- name: unifi-toolkit-data
+  emptyDir: {}
+env:
+# --- non-secret config (plain values) ---
+- name: DEPLOYMENT_TYPE
+  value: local
+- name: DOMAIN
+  value: unifi-toolkit.fiora.li
+- name: ALLOWED_HOSTS
+  value: unifi-toolkit.fiora.li   # DOMAIN is always accepted too; explicit is safer
+- name: UNIFI_SITE_ID
+  value: default
+- name: UNIFI_VERIFY_SSL
+  value: "false"
+- name: LOG_LEVEL
+  value: INFO
+- name: UNIFI_CONTROLLER_URL
+  value: "https://192.168.24.1:8443"   # scheme (https://) is required; 8443 is the UniFi OS default -- adjust if yours differs
+# --- secrets: each pulled from its own SSM param via External Secrets ---
+- name: ENCRYPTION_KEY
+  valueFrom:
+    secretKeyRef:
+      name: unifi-toolkit-config
+      key: ENCRYPTION_KEY
+- name: UNIFI_API_KEY
+  valueFrom:
+    secretKeyRef:
+      name: unifi-toolkit-config
+      key: UNIFI_API_KEY
+networkpolicy:
+  ingress:
+    internal: true      # reachable from the ingress / cluster
+  egress:
+    network: true       # reach the UniFi controller on the LAN
+containerSecurityContext:
+  allowPrivilegeEscalation: false
+  capabilities:
+    drop:
+    - ALL
+  readOnlyRootFilesystem: true
+  privileged: false
+podSecurityContext:
+  fsGroup: 1000
+  runAsNonRoot: true
+  runAsUser: 1000
+  runAsGroup: 1000
+imageUpdater:
+  enabled: true
+externalSecrets:
+- name: unifi-toolkit-config
+  data:
+  - secretKey: ENCRYPTION_KEY
+    remoteRef:
+      key: /homelab/unifi-toolkit/ENCRYPTION_KEY
+  - secretKey: UNIFI_API_KEY
+    remoteRef:
+      key: /homelab/unifi-toolkit/UNIFI_API_KEY
