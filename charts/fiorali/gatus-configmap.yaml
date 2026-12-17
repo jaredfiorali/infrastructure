@@ -119,6 +119,10 @@ config.yaml: |
       url: "tcp://192.168.21.22:32400"
       group: metallb
       conditions: ["[CONNECTED] == true"]
+    - name: keystone
+      url: http://keystone.keystone:8088/healthz
+      group: infrastructure
+      conditions: ["[STATUS] == 200"]
     - name: UDM-SE
       url: "icmp://192.168.24.1"
       group: infrastructure

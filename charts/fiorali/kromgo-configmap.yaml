@@ -285,3 +285,11 @@ config.yaml: |-
       title: "Reflection Insights Hours Since Success"
       suffix: "h"
       colors: [{color: "green", min: 0, max: 36}, {color: "orange", min: 37, max: 72}, {color: "red", min: 73, max: 999999}]
+    - name: infrastructure_keystone_uptime
+      query: round(sum(increase(gatus_results_total{key="infrastructure_keystone", success="true"}[24h])) / sum(increase(gatus_results_total{key="infrastructure_keystone"}[24h])) * 100, 1)
+      suffix: "%"
+      colors: [{color: "green", min: 99, max: 100}, {color: "orange", min: 95, max: 98.99}, {color: "red", min: 0, max: 94.99}]
+    - name: infrastructure_keystone
+      query: round(avg_over_time(gatus_results_duration_seconds{key="infrastructure_keystone"}[24h]) * 1000, 1)
+      suffix: "ms"
+      colors: [{color: "green", min: 0, max: 150}, {color: "orange", min: 151, max: 400}, {color: "red", min: 401, max: 999999}]
