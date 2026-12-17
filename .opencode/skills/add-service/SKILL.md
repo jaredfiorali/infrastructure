@@ -218,6 +218,58 @@ git push origin main
 - Check ArgoCD dashboard or use `kubectl get application <service> -n argocd`
 - Monitor logs with `kubectl logs <pod-name> -n <namespace>` or Grafana
 
+### 11. Review Popeye Score (post-deploy hygiene gate)
+
+Popeye scans **every** resource cluster-wide every 10 min (`*/10 * * * *`) and flags issues. A new service will trigger some codes — either a real problem to fix or a false positive to whitelist. This is the one place to catch them before they sink the cluster's score (there's a `PopeyeLowScore` alert for score < 100). Unlike step 7, this is a *review* step, not a config-file addition.
+
+**Run the scan** (the `popeye` deployment is disabled; each run is a one-shot cronjob pod — read the newest one's logs):
+```bash
+K=/Users/jared/Documents/infrastructure/kubeconfig   # absolute path required; ~ fails
+KUB=/opt/homebrew/bin/kubectl
+POD=$($KUB get pods -n popeye --kubeconfig="$K" --no-headers | awk '{print $1}' | sort | tail -1)
+$KUB logs "$POD" -n popeye --kubeconfig="$K" > /tmp/popeye.json
+```
+The report is JSON; findings live in `sections[].issues`, keyed by `namespace/name`, each message tagged `[POP-xxx]`. Filter to your service:
+```python
+import json
+d = json.load(open("/tmp/popeye.json"))
+for s in d["popeye"]["sections"]:
+    for key, lst in (s.get("issues") or {}).items():
+        if key.startswith("<service>/"):
+            for it in (lst if isinstance(lst, list) else [lst]):
+                print(it.get("message", ""))
+```
+
+**Decide fix vs. whitelist** — fix real issues, whitelist only genuine false positives:
+
+| Codes | Meaning | Fix it by… |
+|-------|---------|-----------|
+| 1200 / 1206 / 1207 | NetworkPolicy won't match pods (often a hostNetwork false positive) | Add/repair the NetworkPolicy; whitelist only if hostNetwork makes the IPBlock legitimately unmatched |
+| 503 / 109 | CPU/memory under-allocated vs real load | Raise `resources.requests` to match observed usage |
+| 101 | Image tagged `latest` | Pin to a version tag or `@sha256:` digest |
+| 302 / 306 | Pod/container runs as root | Set a non-root `runAsUser` unless the image must bootstrap as root |
+| 1103 / 1107 | LoadBalancer "could be expensive" | Use ClusterIP + ingress unless a public LB is genuinely required |
+
+**Whitelist false positives** — add an `excludes` entry in `charts/fiorali/popeye.yaml` (the embedded `spinach.yaml`), keyed on the service's real `app:` label:
+```yaml
+excludes:
+  labels:
+    - labels:
+        app: [<service>, <existing siblings...>]
+      codes: [1206, 302, 306, 1103]   # only the codes your service actually triggered
+```
+- Confirm the label first: `kubectl get <res> -n <service> --kubeconfig="$K" -o jsonpath='{.metadata.labels}'`. The exclude matches on this label.
+- Existing patterns to mirror: 1206 for hostNetwork netpols, 302/306 for intentional-root images, 1103/1107 for LB services.
+
+**Deploy the whitelist** — it lives in `popeye.yaml`, so it needs its **own chart bump**, almost always a *second* bump after the service deploy (you can't know the codes until the service is live):
+```bash
+./other/scripts/hw-manage/chart-bump.sh --message "Whitelist <service> in popeye scan"
+git push origin main
+```
+ArgoCD redeploys popeye; the next cron run picks up the new excludes. Re-run the scan and confirm your service no longer lists the whitelisted codes. If a code is a real issue (not a false positive), fix the manifest and redeploy the service instead — do not whitelist it.
+
+**Timing:** scans run every 10 min; the whitelist takes effect on the first run after ArgoCD redeploys popeye.
+
 ## Troubleshooting
 
 - **Service not appearing:** Check that the override file is valid YAML and properly named
