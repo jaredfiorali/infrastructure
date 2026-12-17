@@ -1,0 +1,30 @@
+# ConfigMap data for the keystone-aio container. The single key below is mounted
+# at /data/config.yaml inside the container (see keystone.yaml volumeMounts).
+#
+# controller.host is supplied at runtime via the KEYSTONE_CONTROLLER_HOST env var,
+# so it is intentionally left out here. Everything below is tuned for an 8 GiB
+# Raspberry Pi: int8 embeddings (~2-3 GiB total vs ~4.5 GiB for the fp32 default),
+# the lightest AI-port detector, and event-description vision disabled (Find
+# Anything semantic search still works with no Ollama/API server).
+config.yaml: |
+  # --- persistence ---
+  state_dir: /data/state        # lives on the Longhorn PVC (env KEYSTONE_STATE_DIR also points here)
+
+  # --- semantic search (Find Anything) ---
+  embeddings:
+    quantization: int8          # int8 (~2 GiB) | fp32 (~4.5 GiB, default, x86-friendly)
+    lazy_text_model: true       # load the CLIP text encoder only on first search
+    threads: 2                  # cap CLIP inference threads to the Pi's cores
+
+  # --- event descriptions (vision) ---
+  vision: disabled              # no Ollama/API needed; leaves Find Anything fully working
+
+  # --- AI Port detector (only used if aiport.enabled is turned on later) ---
+  aiport:
+    analyze_max_width: 640      # lower decode CPU (640 saves CPU vs the 960 default)
+    detector_variant: yolox_tiny # smallest/lightest detector
+    detector_threads: 2
+
+  # --- status dashboard ---
+  web:
+    bind_host: 0.0.0.0          # expose :8088 so the LAN / ingress can reach the dashboard

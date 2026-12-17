@@ -1,0 +1,140 @@
+# Keystone AIO (seeARMS/keystone-aio) for the Fiorali k3s cluster.
+#
+# Runs Keystone + its bundled PostgreSQL (Find Anything / semantic search) in one
+# hostNetwork pod on a single worker, so Protect can adopt the AI Key (:8080),
+# AI Port (:443), reach the DB (:5432) and discover it (:10001/udp) on one LAN IP.
+#
+# Prerequisites BEFORE this becomes Healthy:
+#   1. Set env.KEYSTONE_CONTROLLER_HOST to your UniFi Protect controller IP.
+#   2. The controller must be on the same LAN, with an available AI Key or
+#      AI-Port adoption slot.
+#   3. Internet egress is needed once, to download the int8 models.
+#
+# Sizing: int8 embeddings keep total RAM ~2-3 GiB (the fp32 default needs ~4.5 GiB
+# and will OOM on an 8 GiB Pi). Vision/event-descriptions are disabled, so Find
+# Anything works with no Ollama/API server.
+name: keystone
+namespace: keystone
+deployment:
+  enabled: true
+image:
+  repository: ghcr.io/seearms/keystone-aio
+  tag: latest@sha256:edbf17f703b77809537f9f45d45488aa58a0e6e2b95e86be643410b29763989c
+containerPorts:
+- containerPort: 443
+  name: ai-port
+  protocol: TCP
+- containerPort: 5432
+  name: postgres
+  protocol: TCP
+- containerPort: 8080
+  name: ai-key
+  protocol: TCP
+- containerPort: 8088
+  name: keystone
+  protocol: TCP
+- containerPort: 10001
+  name: discovery
+  protocol: UDP
+resources:
+  # int8 profile; the bundled Postgres + CLIP embedder are the main consumers.
+  limits:
+    cpu: '3'
+    memory: 3Gi
+  requests:
+    cpu: 500m
+    memory: 2Gi
+# The AIO entrypoint bootstraps as root (initdb, TLS, /run/postgresql) then drops
+# to uid 10001 for the main process, which binds :443 -> needs NET_BIND_SERVICE.
+# readOnlyRootFilesystem is true: every writable path is a mount. /data is the PVC
+# (Postgres cluster, models, state, config); /run/postgresql and /tmp are emptyDirs
+# (the socket dir is recreated each start; /tmp is temp-file insurance for the ML libs).
+containerSecurityContext:
+  enabled: true
+  allowPrivilegeEscalation: true
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop:
+    - ALL
+    add:
+    - CHOWN
+    - SETUID
+    - SETGID
+    - NET_BIND_SERVICE
+probes:
+  # /healthz is served by the status dashboard on :8088.
+  httpGet:
+    path: /healthz
+    port: keystone
+  startupProbe:
+    failureThreshold: 60   # up to ~10 min for initdb + first-run model downloads
+    periodSeconds: 10
+    successThreshold: 1
+    timeoutSeconds: 5
+  readinessProbe:
+    failureThreshold: 2
+    periodSeconds: 10
+    successThreshold: 1
+    timeoutSeconds: 5
+  livenessProbe:
+    failureThreshold: 3
+    periodSeconds: 30
+    successThreshold: 1
+    timeoutSeconds: 5
+env:
+# TODO: replace with your UniFi Protect controller IP (required; pod crash-loops otherwise).
+- name: KEYSTONE_CONTROLLER_HOST
+  value: "192.168.24.20"
+service:
+  enabled: true
+  ports:
+  # Only the dashboard needs a ClusterIP service; Protect reaches the other ports
+  # directly on the node IP via hostNetwork.
+  - name: keystone
+    port: 8088
+    protocol: TCP
+    targetPort: keystone
+hostNetwork: true
+dnsPolicy: ClusterFirstWithHostNet
+volumeMounts:
+# /data holds the Postgres cluster, models, state and config (the image's VOLUME).
+- name: keystone-data
+  mountPath: /data
+# config.yaml is mounted read-only as a subPath so edits restart the pod; it is
+# never rewritten at runtime, so a ConfigMap subPath is safe.
+- name: keystone-config
+  mountPath: /data/config.yaml
+  subPath: config.yaml
+  readOnly: true
+# /run/postgresql holds the Postgres unix socket; the entrypoint recreates it (as
+# postgres) on every start, so it's an ephemeral emptyDir, not part of the PVC.
+- name: keystone-pg-socket
+  mountPath: /run/postgresql
+# /tmp is temp-file insurance for the ML libraries under a read-only rootfs.
+- name: keystone-tmp
+  mountPath: /tmp
+volumes:
+- name: keystone-data
+  persistentVolumeClaim:
+    claimName: keystone
+- name: keystone-config
+  configMap:
+    name: keystone-configmap
+    defaultMode: 0444
+- name: keystone-pg-socket
+  emptyDir: {}
+- name: keystone-tmp
+  emptyDir: {}
+configMap:
+  enabled: true
+  valueFile: keystone-config.yaml
+networkpolicy:
+  ingress:
+    internal: true
+  egress:
+    allowAll: true   # needed to download models on first run
+volume:
+  enabled: true
+  size: "5368709120"   # 5 GiB (matches home-assistant; tautulli/postgres use 2 GiB / 1 GiB)
+imageUpdater:
+  enabled: true
