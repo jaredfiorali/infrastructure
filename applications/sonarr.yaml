@@ -21,7 +21,7 @@ spec:
       - values.yaml
       - sonarr.yaml
     repoURL: ghcr.io/jaredfiorali/helm-charts
-    targetRevision: '0.3.267'
+    targetRevision: '0.3.266'
   syncPolicy:
     automated:
       enabled: true

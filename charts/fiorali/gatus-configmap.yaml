@@ -75,10 +75,6 @@ config.yaml: |
       url: http://influxdb.fiora.li/health
       group: other
       conditions: ["[STATUS] == 200"]
-    - name: unifi-toolkit
-      url: http://unifi-toolkit.fiora.li/health
-      group: other
-      conditions: ["[STATUS] == 200"]
     - name: kromgo
       url: http://kromgo.fiora.li
       group: monitoring

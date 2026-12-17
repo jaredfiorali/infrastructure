@@ -201,14 +201,6 @@ config.yaml: |-
       query: round(avg_over_time(gatus_results_duration_seconds{key="other_influxdb"}[24h]) * 1000, 1)
       suffix: "ms"
       colors: [{color: "green", min: 0, max: 150}, {color: "orange", min: 151, max: 400}, {color: "red", min: 401, max: 999999}]
-    - name: unifi-toolkit_uptime
-      query: round(sum(increase(gatus_results_total{key="other_unifi-toolkit", success="true"}[24h])) / sum(increase(gatus_results_total{key="other_unifi-toolkit"}[24h])) * 100, 1)
-      suffix: "%"
-      colors: [{color: "green", min: 99, max: 100}, {color: "orange", min: 95, max: 98.99}, {color: "red", min: 0, max: 94.99}]
-    - name: other_unifi-toolkit
-      query: round(avg_over_time(gatus_results_duration_seconds{key="other_unifi-toolkit"}[24h]) * 1000, 1)
-      suffix: "ms"
-      colors: [{color: "green", min: 0, max: 150}, {color: "orange", min: 151, max: 400}, {color: "red", min: 401, max: 999999}]
     - name: linkding_uptime
       query: round(sum(increase(gatus_results_total{key="other_linkding", success="true"}[24h])) / sum(increase(gatus_results_total{key="other_linkding"}[24h])) * 100, 1)
       suffix: "%"
