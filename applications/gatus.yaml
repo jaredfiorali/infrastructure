@@ -18,7 +18,7 @@ spec:
       - values.yaml
       - gatus.yaml
     repoURL: ghcr.io/jaredfiorali/helm-charts
-    targetRevision: '0.3.259'
+    targetRevision: '0.3.260'
   syncPolicy:
     automated:
       enabled: true
