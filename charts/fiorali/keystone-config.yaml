@@ -33,3 +33,10 @@ config.yaml: |
   # --- status dashboard ---
   web:
     bind_host: 0.0.0.0          # expose :8088 so the LAN / ingress can reach the dashboard
+
+  # --- cross-VLAN stable IP ---
+  # Advertise the MetalLB virtual IP (not the transient host node IP) so Protect always
+  # connects to the same address even after the pod reschedules to another node. Set to
+  # the LoadBalancer IP; see keystone docs "Kubernetes and dedicated IPs".
+  device:
+    advertise_ip: 192.168.21.30

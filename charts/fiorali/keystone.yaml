@@ -98,9 +98,29 @@ env:
   value: "192.168.24.20"
 service:
   enabled: true
+  # Expose a stable MetalLB virtual IP (192.168.21.30) so Protect always connects to
+  # the same address even when the pod reschedules to another node (hostNetwork binds
+  # the transient node IP). Protect needs 8080 (AI Key), 5432 (PostgreSQL) and 443
+  # (AI Port) on the SAME IP, so all three are served here alongside the :8088 status
+  # dashboard. externalTrafficPolicy is Local (not Cluster) so PostgreSQL sees Protect's
+  # real source IP - a rewritten source IP (Cluster) breaks Find Anything, per the
+  # keystone docs "Kubernetes and dedicated IPs".
+  type: LoadBalancer
+  loadBalancerIP: 192.168.21.30
+  externalTrafficPolicy: Local
   ports:
-  # Only the dashboard needs a ClusterIP service; Protect reaches the other ports
-  # directly on the node IP via hostNetwork.
+  - name: ai-port
+    port: 443
+    protocol: TCP
+    targetPort: ai-port
+  - name: postgres
+    port: 5432
+    protocol: TCP
+    targetPort: postgres
+  - name: ai-key
+    port: 8080
+    protocol: TCP
+    targetPort: ai-key
   - name: keystone
     port: 8088
     protocol: TCP
