@@ -24,6 +24,15 @@ config.yaml: |
   vision:
     provider: disabled
 
+  # --- cross-VLAN adoption (Protect on 192.168.24.x, Keystone on 192.168.20.x) ---
+  # Protect auto-discovers AI Keys via UDP broadcast on 10001, which does not cross
+  # VLANs. Setting discovery_controller_port makes the daemon send directed (unicast)
+  # v1 discovery announces to controller.host on that port, so the controller can find
+  # and adopt Keystone across VLANs. (0 disables.)
+  device:
+    discovery_enabled: true
+    discovery_controller_port: 10001
+
   # --- AI Port detector (only used if aiport.enabled is turned on later) ---
   aiport:
     analyze_max_width: 640      # lower decode CPU (640 saves CPU vs the 960 default)
