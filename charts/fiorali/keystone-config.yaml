@@ -30,6 +30,24 @@ config.yaml: |
   vision:
     provider: disabled
 
+  # --- VISION / EVENT DESCRIPTIONS (DISABLED - enable on demand) ---
+  # OFF BY DEFAULT: keeps vision off so Find Anything (embeddings) keeps working and the
+  # Pi isn't overloaded during the retroactive backfill. When you want plain-English event
+  # descriptions ("white sedan drives up the driveway"), switch to openai-compatible and
+  # point it at the Mac Studio's oMLX server (the same one reflection-insights uses), then
+  # bump the chart + let ArgoCD sync - no cluster changes needed.
+  #
+  #   vision:
+  #     provider: openai-compatible
+  #     base_url: http://192.168.15.4:8000/v1       # Mac Studio oMLX endpoint (see reflection-insights.yaml)
+  #     model: Tiel-Coder-35B-A3B-MLX-oQ6e-MTP        # model served by that endpoint
+  #
+  # CAVEAT: keystone vision needs a VISION-CAPABLE (multimodal) model that can ingest image
+  # frames. Tiel-Coder is a coding model - confirm its oMLX build accepts image inputs
+  # (test with `keystone doctor` or a single event). If it's text-only, run a vision model
+  # (e.g. qwen3.5:4b) on the Studio instead. Descriptions run per-event (~25s on CPU); the
+  # Studio handles it fine, but keep this disabled while the Pi backfill is still running.
+
   # --- AI Port detector (only used if aiport.enabled is turned on later) ---
   aiport:
     analyze_max_width: 640      # lower decode CPU (640 saves CPU vs the 960 default)
