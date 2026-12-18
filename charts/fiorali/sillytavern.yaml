@@ -4,7 +4,7 @@ deployment:
   enabled: true
 image:
   repository: ghcr.io/sillytavern/sillytavern
-  tag: latest@sha256:4d0b1c1bf9f37e4d54faf5a168c5dae4f711a88c27cbef966167b48da3651552
+  tag: latest@sha256:3c655ea0a0690921968da5c54a31ae64fe5fdb126f82e5b7a7c1f7be3deb8f32
 containerPorts:
 - containerPort: 8000
   name: sillytavern
