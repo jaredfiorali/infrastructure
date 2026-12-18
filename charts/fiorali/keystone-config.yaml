@@ -60,6 +60,7 @@ config.yaml: |
     enabled: true
     threads: 2                  # cap to the Pi's cores
     min_similarity: 0.45        # conservative: strangers score well below this
+    min_face_px: 20             # lowered from 40 so small child faces reach Protect (default 40 drops distant kids)
     propagate: true             # carry recognized names across cameras
     # Add photos to name people: <state_dir>/faces/<Person Name>/*.jpg (5-10 clear shots each)
 
