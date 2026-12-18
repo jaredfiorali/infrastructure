@@ -161,7 +161,8 @@ networkpolicy:
   ingress:
     internal: true
   egress:
-    allowAll: true   # needed to download models on first run
+    allowAll: false  # internet blocked once the int8 models are cached on the PVC (first-run download only)
+    network: true    # Protect controller (192.168.24.20) on the LAN; Postgres is a local socket, no cluster egress needed
 volume:
   enabled: true
   size: "5368709120"   # 5 GiB (matches home-assistant; tautulli/postgres use 2 GiB / 1 GiB)
