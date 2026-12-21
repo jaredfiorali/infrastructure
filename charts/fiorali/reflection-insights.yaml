@@ -147,4 +147,4 @@ prometheusRules:
 namespaceChart:
   enabled: true
 imageUpdater:
-  enabled: true
+  enabled: false
