@@ -5,7 +5,7 @@ deployment:
 replicaCount: 1
 image:
   repository: docker.io/valkey/valkey
-  tag: 7-alpine@sha256:0fb712c464b1bc0182228ea27a0b17e72c6ee858ddf2bdfbc198a603f4782698
+  tag: 7-alpine@sha256:7dbb7a46179bc0761ec69e549b1d389074e1d110234c68d8e4bbee120e0e9b8a
 containerPorts:
   - containerPort: 6379
     name: redis
