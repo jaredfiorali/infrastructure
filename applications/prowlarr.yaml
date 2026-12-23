@@ -14,9 +14,6 @@ spec:
   source:
     chart: fiorali
     helm:
-      parameters:
-      - name: replicaCount
-        value: '2'
       valueFiles:
       - values.yaml
       - prowlarr.yaml
