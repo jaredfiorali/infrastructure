@@ -14,9 +14,6 @@ spec:
   source:
     chart: fiorali
     helm:
-      parameters:
-      - name: replicaCount
-        value: '1'
       valueFiles:
       - values.yaml
       - sonarr.yaml
