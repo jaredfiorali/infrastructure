@@ -19,7 +19,7 @@ spec:
       - values.yaml
       - romm.yaml
     repoURL: ghcr.io/jaredfiorali/helm-charts
-    targetRevision: '0.3.278'
+    targetRevision: '0.3.279'
   syncPolicy:
     automated:
       enabled: true
