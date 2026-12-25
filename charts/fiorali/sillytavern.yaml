@@ -72,6 +72,8 @@ env:
   value: 'true'
 - name: SILLYTAVERN_HOSTWHITELIST_HOSTS
   value: '["sillytavern.fiora.li"]'
+- name: SILLYTAVERN_PRIVATEADDRESSWHITELIST_MODE
+  value: 'false'
 ingress:
   enabled: true
 volumeMounts:
