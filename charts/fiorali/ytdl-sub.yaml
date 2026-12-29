@@ -2,7 +2,7 @@ name: ytdl-sub
 namespace: downloader
 image:
   repository: ghcr.io/jmbannon/ytdl-sub
-  tag: latest@sha256:61ddb90290477a0999bf74918c08394148d73173d280e8320387d11f604deecd
+  tag: latest@sha256:6c5011299e36327817a54c8c5540fd9598585d0e93801fe5263fb214bca5f1a8
 deployment:
   enabled: false
 podDisruptionBudget:
