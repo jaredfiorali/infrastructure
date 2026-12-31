@@ -2,7 +2,7 @@ name: kometa
 namespace: downloader
 image:
   repository: docker.io/kometateam/kometa
-  tag: latest@sha256:4e45d12ca8cb21b5a47a25917542dbb305fc0c76a366bc692ae9490da35d168d
+  tag: latest@sha256:f0142fac62b0f77f867ef6eacf074b52ec50387b83d6c87e45c62de31064a106
 deployment:
   enabled: false
 resources:
