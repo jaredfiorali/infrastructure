@@ -6,7 +6,7 @@ replicaCount: 1
 strategyType: RollingUpdate
 image:
   repository: ghcr.io/unpoller/unpoller
-  tag: latest@sha256:7754f93931429c9e92ccadba1241dc0f2534fda0ba111af5bd422ec7fa5510d8
+  tag: latest@sha256:e9a4c78722c7ae09c19dae147b19fe9303689e9b058cc4ab7ac8ea3446e6edef
 containerPorts:
 - containerPort: 9130
   name: poller
